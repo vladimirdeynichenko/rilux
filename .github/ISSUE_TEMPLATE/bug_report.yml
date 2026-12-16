@@ -1,0 +1,35 @@
+name: Ошибка / Bug report
+description: Что-то работает не так / Something does not work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что произошло / What happened
+      description: Что вы делали, что ожидали и что получилось. Скриншот поможет.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как повторить / Steps to reproduce
+      placeholder: |
+        1. Открыть файл …
+        2. Нажать …
+  - type: dropdown
+    id: os
+    attributes:
+      label: Система / OS
+      options: [Windows 11, Windows 10, macOS, Linux (X11), Linux (Wayland)]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Версия Rilux / Rilux version
+      placeholder: 0.2.0
+  - type: input
+    id: format
+    attributes:
+      label: Формат файла / File format
+      placeholder: JPEG, HEIC, …

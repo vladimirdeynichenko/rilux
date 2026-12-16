@@ -13,10 +13,12 @@
   <a href="README.md">Русский</a> · <b>English</b>
 </p>
 
-**Rilux** opens images instantly and stays out of the way while you look at them. It is a single
-small Rust program: no browser engine, no background services, no required dependencies. Smooth
-animations, dark and light themes, EXIF and histogram, side-by-side comparison, slideshow and
-multi-photo printing — looking the same on Windows, macOS and Linux.
+**Rilux** is a fast, no-frills image viewer. Images open instantly, and the panels hide
+themselves so nothing distracts from the picture. It is written in Rust and ships as a single
+~12 MB file — no browser engine, no background services.
+
+Smooth zoom, dark and light themes, EXIF and histogram, side-by-side comparison, slideshow
+and multi-photo printing — the same on Windows, macOS and Linux.
 
 > The interface is currently in Russian.
 

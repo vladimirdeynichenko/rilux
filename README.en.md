@@ -1,0 +1,198 @@
+<p align="center">
+  <img src="docs/banner-en.png" alt="Rilux — fast, lightweight image viewer" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/vladimirdeynichenko/rilux/releases/latest"><img src="https://img.shields.io/github/v/release/vladimirdeynichenko/rilux?color=6c63ff" alt="Release"></a>
+  <a href="https://github.com/vladimirdeynichenko/rilux/actions/workflows/ci.yml"><img src="https://github.com/vladimirdeynichenko/rilux/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555?logo=rust&logoColor=white" alt="Windows · macOS · Linux">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/vladimirdeynichenko/rilux?color=2ea44f" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">Русский</a> · <b>English</b>
+</p>
+
+**Rilux** opens images instantly and stays out of the way while you look at them. It is a single
+small Rust program: no browser engine, no background services, no required dependencies. Smooth
+animations, dark and light themes, EXIF and histogram, side-by-side comparison, slideshow and
+multi-photo printing — looking the same on Windows, macOS and Linux.
+
+> The interface is currently in Russian.
+
+<p align="center">
+  <a href="https://github.com/vladimirdeynichenko/rilux/releases/latest"><b>⬇ Download Rilux</b></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/main.webp" alt="Rilux: image with thumbnail strip and toolbar" width="100%">
+</p>
+
+## Features
+
+### Viewing
+- **Instant browsing.** Neighbouring files are preloaded; transitions are smooth.
+- **Smooth zoom to cursor** with the wheel, a trackpad pinch or a double click.
+- **Thumbnail strip** for the whole folder with smooth scrolling.
+- **Compare two images** side by side with shared zoom and pan.
+- **Slideshow** with cross-fade and a 2–15 second interval.
+- **Pixel mode** with a grid for icons and pixel art; **checkerboard** behind transparency.
+- **Dark and light themes** (follows the system by default) and **window opacity** from 20 to 100%.
+
+### Info and editing
+- **Info panel:** dimensions, file, EXIF (camera, lens, shutter, aperture, ISO, date),
+  GPS with a map link, and RGB/luminance histogram.
+- **Rotate and flip** and save to file. JPEG is not re-encoded (only the EXIF orientation
+  changes); PNG, BMP, TIFF, TGA and QOI are rewritten losslessly.
+- **Delete to Trash with undo:** the file can be restored for 8 seconds.
+- **Copy the image itself** to the clipboard.
+- **Sort** by name, date or size; **auto-refresh** when files in the folder change.
+
+### Printing
+- Sheet preview: fit, fill, 10×15, 13×18, A5, A4.
+- Up to 9 images per sheet, the whole folder, auto-rotate, fill the sheet with copies.
+
+### Formats
+PNG and APNG, JPEG, GIF and WebP (animated), BMP, TIFF, ICO, TGA, HDR, OpenEXR, PNM, DDS, QOI,
+Farbfeld, SVG and SVGZ. HEIC/HEIF, AVIF, JPEG XL and camera RAW through system codecs:
+WIC on Windows, ImageIO on macOS.
+
+## Screenshots
+
+| | |
+|:---:|:---:|
+| <img src="docs/screenshots/info.webp" alt="Info panel with EXIF and histogram"> | <img src="docs/screenshots/compare.webp" alt="Comparing two images"> |
+| **Info:** EXIF, GPS and histogram | **Compare** two images with shared zoom |
+| <img src="docs/screenshots/print.webp" alt="Print preview, 4 images per sheet"> | <img src="docs/screenshots/light.webp" alt="Light theme"> |
+| **Print:** several images per sheet | **Light theme** |
+| <img src="docs/screenshots/pixel.webp" alt="Pixel mode with grid"> | <img src="docs/screenshots/transparent.webp" alt="Checkerboard behind a transparent PNG"> |
+| **Pixel mode** with grid | **Checkerboard** behind transparency |
+| <img src="docs/screenshots/menu.webp" alt="Settings menu"> | |
+| **“…” menu:** window opacity, slideshow, sorting | |
+
+<sub>Demo images are generated procedurally by <code>scripts/docs/demo_images.py</code>.</sub>
+
+## Installation
+
+Builds are on the [Releases](https://github.com/vladimirdeynichenko/rilux/releases/latest) page.
+
+| System | File |
+|---|---|
+| Windows 10 and 11 (x64) | `Rilux-<version>-windows.zip` |
+| macOS 11+ (Apple Silicon and Intel) | `Rilux-<version>-macos.dmg` |
+| Linux x86-64 (X11 and Wayland) | `Rilux-<version>-linux-x86_64.tar.gz` |
+
+<details>
+<summary><b>Windows</b></summary>
+
+1. Unzip and run `install.cmd`. No administrator rights needed: Rilux installs to
+   `%LOCALAPPDATA%\Programs\Rilux`.
+2. Settings → Apps → Default apps → Rilux opens. Click “Set default”.
+
+If “Windows protected your PC” appears, click “More info” → “Run anyway”: the build is not
+code-signed. Uninstall from Settings → Apps → Installed apps or with `uninstall.cmd`.
+</details>
+
+<details>
+<summary><b>macOS</b></summary>
+
+1. Open the `.dmg` and drag Rilux to Applications.
+2. The build is not notarized, so macOS blocks the first launch. Open System Settings →
+   Privacy & Security and click “Open Anyway”, or run:
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/Rilux.app
+   ```
+3. To open images in Rilux by double-click: select a file in Finder → ⌘I → “Open with” →
+   Rilux → “Change All”.
+</details>
+
+<details>
+<summary><b>Linux</b></summary>
+
+```sh
+tar xzf Rilux-*-linux-x86_64.tar.gz
+cd Rilux-*-linux-x86_64
+./install.sh
+```
+
+No root needed: Rilux installs to `~/.local`, appears in the application menu, and the script
+offers to make it the default image viewer. Uninstall with `~/.local/share/rilux-uninstall.sh`.
+File dialogs use xdg-desktop-portal (available in GNOME, KDE and most desktops). HEIC and RAW
+are not supported on Linux yet; window opacity works only in an X11 session.
+</details>
+
+## Controls
+
+On macOS use ⌘ instead of Ctrl.
+
+| Action | Keys and mouse |
+|---|---|
+| Next / previous image | → ←, PgDn / PgUp, Space / Backspace, click a thumbnail |
+| First / last | Home / End |
+| Zoom | mouse wheel, + / −, trackpad pinch |
+| Fit / 100% | 0 / 1, double click |
+| Pan | drag; on macOS two fingers on the trackpad |
+| Rotate / flip | R / Shift+R, H / V |
+| Save rotation to file | Ctrl+S |
+| Copy image / path | Ctrl+C / Ctrl+Shift+C |
+| Move to Trash / undo | Delete (⌘⌫ on macOS) / Ctrl+Z |
+| Thumbnail strip / info | S / I |
+| Compare | C (← → change the right image) |
+| Slideshow / pause | F5 / Space |
+| Checkerboard / pixel mode | B / P |
+| Print / open | Ctrl+P / Ctrl+O |
+| Theme | T |
+| Full screen | F, F11 (also ⌃⌘F on macOS) |
+| Leave current mode | Esc |
+
+Right-click an image for the context menu; the “…” button opens settings.
+
+## FAQ
+
+<details>
+<summary>Where are settings stored?</summary>
+
+Windows — `%APPDATA%\Rilux`, macOS — `~/Library/Application Support/Rilux`,
+Linux — `~/.config/Rilux`. Rilux sends nothing over the network.
+</details>
+
+<details>
+<summary>How do I open every file in its own window?</summary>
+
+Untick “Open files in one window” in the “…” menu (Windows and Linux). On macOS the system
+always opens files in the running app.
+</details>
+
+<details>
+<summary>Why does printing on macOS open Preview?</summary>
+
+Rilux lays out the sheets as a PDF and opens it in Preview, where the standard macOS print
+dialog (⌘P) offers every printer and paper setting.
+</details>
+
+## Building from source
+
+You need [Rust](https://rustup.rs) (stable).
+
+```sh
+git clone https://github.com/vladimirdeynichenko/rilux.git
+cd rilux
+cargo run --release -- path/to/image.jpg
+```
+
+| System | Package | Command |
+|---|---|---|
+| Windows | `dist\Rilux-<version>-windows.zip` | `scripts\windows\package.ps1` |
+| macOS | `dist/Rilux-<version>-macos.dmg` | `scripts/macos/bundle.sh` |
+| Linux | `dist/Rilux-<version>-linux-<arch>.tar.gz` | `scripts/linux/package.sh` |
+
+Code structure, tests and releases are described in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Contributing
+
+Bug reports and ideas go to [Issues](https://github.com/vladimirdeynichenko/rilux/issues),
+changes via pull requests. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+
+## License
+
+[MIT](LICENSE) © 2026 Vladimir Deynichenko

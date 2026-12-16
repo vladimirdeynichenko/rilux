@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Rilux
+GenericName=Image Viewer
+GenericName[ru]=Просмотр изображений
+Comment=Fast, lightweight image viewer
+Comment[ru]=Быстрый и лёгкий просмотрщик изображений
+Exec=@EXEC@ %F
+Icon=rilux
+Terminal=false
+StartupWMClass=rilux
+Categories=Graphics;Viewer;RasterGraphics;
+Keywords=image;photo;picture;viewer;фото;изображение;
+MimeType=image/jpeg;image/png;image/apng;image/gif;image/webp;image/bmp;image/x-bmp;image/tiff;image/x-icon;image/vnd.microsoft.icon;image/x-tga;image/x-exr;image/vnd.radiance;image/x-portable-pixmap;image/x-portable-graymap;image/x-portable-bitmap;image/x-portable-anymap;image/x-dds;image/qoi;image/svg+xml;image/svg+xml-compressed;

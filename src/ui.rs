@@ -42,26 +42,26 @@ pub enum Icon {
 }
 
 impl Icon {
-    /// Глиф в Segoe Fluent Icons / MDL2 Assets и текстовая замена.
-    fn glyph(self) -> (char, &'static str) {
+    /// Глиф в Segoe Fluent Icons / MDL2 Assets.
+    fn glyph(self) -> char {
         match self {
-            Icon::Open => ('\u{E838}', "Откр."),
-            Icon::Prev => ('\u{E76B}', "<"),
-            Icon::Next => ('\u{E76C}', ">"),
-            Icon::ZoomIn => ('\u{E8A3}', "+"),
-            Icon::ZoomOut => ('\u{E71F}', "−"),
-            Icon::Fit => ('\u{E9A6}', "[ ]"),
-            Icon::RotCw | Icon::RotCcw => (' ', ""),
-            Icon::Print => ('\u{E749}', "Печ."),
-            Icon::Full => ('\u{E740}', "⛶"),
-            Icon::Window => ('\u{E73F}', "⛶"),
-            Icon::Photo => ('\u{E91B}', "🖼"),
-            Icon::Warning => ('\u{E7BA}', "⚠"),
-            Icon::Delete => ('\u{E74D}', "Уд."),
-            Icon::Info => ('\u{E946}', "i"),
-            Icon::Strip => ('\u{E8A9}', "▦"),
-            Icon::More => ('\u{E712}', "…"),
-            Icon::Close => ('\u{E711}', "×"),
+            Icon::Open => '\u{E838}',
+            Icon::Prev => '\u{E76B}',
+            Icon::Next => '\u{E76C}',
+            Icon::ZoomIn => '\u{E8A3}',
+            Icon::ZoomOut => '\u{E71F}',
+            Icon::Fit => '\u{E9A6}',
+            Icon::RotCw | Icon::RotCcw => ' ',
+            Icon::Print => '\u{E749}',
+            Icon::Full => '\u{E740}',
+            Icon::Window => '\u{E73F}',
+            Icon::Photo => '\u{E91B}',
+            Icon::Warning => '\u{E7BA}',
+            Icon::Delete => '\u{E74D}',
+            Icon::Info => '\u{E946}',
+            Icon::Strip => '\u{E8A9}',
+            Icon::More => '\u{E712}',
+            Icon::Close => '\u{E711}',
         }
     }
 }
@@ -70,13 +70,109 @@ pub fn paint_icon(p: &egui::Painter, icons: bool, c: Pos2, icon: Icon, size: f32
     match icon {
         Icon::RotCw | Icon::RotCcw => paint_rotate(p, c, size * 0.45, color, matches!(icon, Icon::RotCw)),
         _ => {
-            let (g, fallback) = icon.glyph();
             if icons {
+                let g = icon.glyph();
                 p.text(c, Align2::CENTER_CENTER, g, FontId::new(size, FontFamily::Name("icons".into())), color);
             } else {
-                p.text(c, Align2::CENTER_CENTER, fallback, FontId::proportional(size * 0.9), color);
+                paint_vector(p, c, icon, size, color);
             }
         }
+    }
+}
+
+/// Контурные значки для систем без Segoe Fluent Icons (macOS, Linux).
+/// Координаты — в сетке 16×16 с центром в `c`; масштаб задаёт `size`.
+fn paint_vector(p: &egui::Painter, c: Pos2, icon: Icon, size: f32, color: Color32) {
+    let u = size / 16.0;
+    let at = |x: f32, y: f32| c + vec2(x, y) * u;
+    let st = Stroke::new((1.5 * u).max(1.0), color);
+    let line = |pts: &[(f32, f32)]| {
+        p.add(Shape::line(pts.iter().map(|&(x, y)| at(x, y)).collect(), st));
+    };
+    let closed = |pts: &[(f32, f32)]| {
+        p.add(Shape::closed_line(pts.iter().map(|&(x, y)| at(x, y)).collect(), st));
+    };
+    let rect = |x0: f32, y0: f32, x1: f32, y1: f32, r: f32| {
+        p.rect_stroke(Rect::from_two_pos(at(x0, y0), at(x1, y1)), r * u, st);
+    };
+    let dot = |x: f32, y: f32, r: f32| {
+        p.circle_filled(at(x, y), r * u, color);
+    };
+    match icon {
+        Icon::Open => {
+            closed(&[(-7.0, -5.0), (-2.5, -5.0), (-1.0, -3.2), (7.0, -3.2), (7.0, 5.5), (-7.0, 5.5)]);
+            line(&[(-7.0, -0.8), (7.0, -0.8)]);
+        }
+        Icon::Prev => line(&[(2.5, -5.5), (-3.0, 0.0), (2.5, 5.5)]),
+        Icon::Next => line(&[(-2.5, -5.5), (3.0, 0.0), (-2.5, 5.5)]),
+        Icon::ZoomIn | Icon::ZoomOut => {
+            p.circle_stroke(at(-1.5, -1.5), 5.0 * u, st);
+            line(&[(2.2, 2.2), (6.5, 6.5)]);
+            line(&[(-4.0, -1.5), (1.0, -1.5)]);
+            if matches!(icon, Icon::ZoomIn) {
+                line(&[(-1.5, -4.0), (-1.5, 1.0)]);
+            }
+        }
+        Icon::Fit => {
+            rect(-7.0, -5.5, 7.0, 5.5, 2.0);
+            line(&[(-4.0, -2.5), (-4.0, 2.5)]);
+            line(&[(4.0, -2.5), (4.0, 2.5)]);
+        }
+        Icon::Print => {
+            line(&[(-4.0, -2.0), (-4.0, -6.5), (4.0, -6.5), (4.0, -2.0)]);
+            line(&[(-4.0, 3.5), (-7.0, 3.5), (-7.0, -2.0), (7.0, -2.0), (7.0, 3.5), (4.0, 3.5)]);
+            rect(-4.0, 1.0, 4.0, 6.5, 0.5);
+            dot(4.6, 0.2, 0.9);
+        }
+        Icon::Full => {
+            line(&[(-7.0, -3.0), (-7.0, -6.0), (-4.0, -6.0)]);
+            line(&[(4.0, -6.0), (7.0, -6.0), (7.0, -3.0)]);
+            line(&[(7.0, 3.0), (7.0, 6.0), (4.0, 6.0)]);
+            line(&[(-4.0, 6.0), (-7.0, 6.0), (-7.0, 3.0)]);
+        }
+        Icon::Window => {
+            line(&[(-7.0, -2.5), (-3.5, -2.5), (-3.5, -6.0)]);
+            line(&[(3.5, -6.0), (3.5, -2.5), (7.0, -2.5)]);
+            line(&[(7.0, 2.5), (3.5, 2.5), (3.5, 6.0)]);
+            line(&[(-3.5, 6.0), (-3.5, 2.5), (-7.0, 2.5)]);
+        }
+        Icon::Photo => {
+            rect(-7.0, -5.5, 7.0, 5.5, 1.5);
+            line(&[(-7.0, 4.0), (-2.0, -1.0), (1.5, 2.5), (3.5, 0.5), (7.0, 4.0)]);
+            dot(3.0, -2.5, 1.3);
+        }
+        Icon::Warning => {
+            closed(&[(0.0, -6.5), (7.5, 6.0), (-7.5, 6.0)]);
+            line(&[(0.0, -2.0), (0.0, 1.8)]);
+            dot(0.0, 3.9, 0.9);
+        }
+        Icon::Delete => {
+            line(&[(-6.5, -4.0), (6.5, -4.0)]);
+            line(&[(-2.2, -4.0), (-2.2, -6.5), (2.2, -6.5), (2.2, -4.0)]);
+            line(&[(-4.8, -4.0), (-4.0, 6.5), (4.0, 6.5), (4.8, -4.0)]);
+            line(&[(-1.5, -1.0), (-1.5, 3.8)]);
+            line(&[(1.5, -1.0), (1.5, 3.8)]);
+        }
+        Icon::Info => {
+            p.circle_stroke(c, 7.0 * u, st);
+            line(&[(0.0, -0.8), (0.0, 4.0)]);
+            dot(0.0, -3.4, 0.95);
+        }
+        Icon::Strip => {
+            rect(-7.0, -4.0, -2.6, 4.0, 1.0);
+            rect(-2.2, -4.0, 2.2, 4.0, 1.0);
+            rect(2.6, -4.0, 7.0, 4.0, 1.0);
+        }
+        Icon::More => {
+            for x in [-5.0, 0.0, 5.0] {
+                dot(x, 0.0, 1.3);
+            }
+        }
+        Icon::Close => {
+            line(&[(-5.0, -5.0), (5.0, 5.0)]);
+            line(&[(5.0, -5.0), (-5.0, 5.0)]);
+        }
+        Icon::RotCw | Icon::RotCcw => {}
     }
 }
 

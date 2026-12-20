@@ -412,7 +412,8 @@ fn parse_bool(v: &str) -> Option<bool> {
 impl App {
     fn new(cc: &eframe::CreationContext<'_>, initial: Option<PathBuf>, inst_rx: mpsc::Receiver<String>) -> Self {
         let ctx = &cc.egui_ctx;
-        let has_icons = theme::setup_fonts(ctx);
+        // RILUX_VECTOR_ICONS — рисованные значки вместо Segoe (для проверки вида macOS/Linux).
+        let has_icons = theme::setup_fonts(ctx) && std::env::var_os("RILUX_VECTOR_ICONS").is_none();
         theme::install(ctx);
         let dark = get(cc, "dark_mode", parse_bool).unwrap_or_else(theme::system_is_dark);
         theme::set_dark(ctx, dark);

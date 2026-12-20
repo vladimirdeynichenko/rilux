@@ -118,7 +118,8 @@ cd Rilux-*-linux-x86_64
 ```
 
 No root needed: Rilux installs to `~/.local`, appears in the application menu, and the script
-offers to make it the default image viewer. Uninstall with `~/.local/share/rilux-uninstall.sh`.
+offers to make it the default image viewer (when launched by double-click, without a terminal,
+it does so right away). Uninstall with `~/.local/share/rilux-uninstall.sh`.
 File dialogs use xdg-desktop-portal (available in GNOME, KDE and most desktops). HEIC and RAW
 are not supported on Linux yet; window opacity works only in an X11 session.
 </details>

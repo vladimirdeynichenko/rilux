@@ -11,4 +11,4 @@ Terminal=false
 StartupWMClass=rilux
 Categories=Graphics;Viewer;RasterGraphics;
 Keywords=image;photo;picture;viewer;фото;изображение;
-MimeType=image/jpeg;image/png;image/apng;image/gif;image/webp;image/bmp;image/x-bmp;image/tiff;image/x-icon;image/vnd.microsoft.icon;image/x-tga;image/x-exr;image/vnd.radiance;image/x-portable-pixmap;image/x-portable-graymap;image/x-portable-bitmap;image/x-portable-anymap;image/x-dds;image/qoi;image/svg+xml;image/svg+xml-compressed;
+MimeType=image/jpeg;image/png;image/apng;image/gif;image/webp;image/bmp;image/x-bmp;image/tiff;image/x-icon;image/vnd.microsoft.icon;image/x-tga;image/x-exr;image/vnd.radiance;image/x-portable-pixmap;image/x-portable-graymap;image/x-portable-bitmap;image/x-portable-anymap;image/x-dds;image/qoi;image/svg+xml;image/svg+xml-compressed;image/pjpeg;image/x-ms-bmp;image/x-win-bitmap;image/x-portable-arbitrarymap;image/x-qoi;image/x-targa;image/x-tiff;image/x-png;

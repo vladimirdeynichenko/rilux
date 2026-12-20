@@ -2,7 +2,7 @@
 
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — [SemVer](https://semver.org/lang/ru/).
 
-## [Не выпущено]
+## [0.2.1] — 2026-12-20
 
 ### Изменено
 - В macOS и Linux вместо сокращений «Откр.», «Уд.», «Печ.» и текстовых символов на панели
@@ -29,4 +29,5 @@
 - Тёмная и светлая темы, прозрачность окна, сортировка, автообновление папки.
 - HEIC/HEIF, AVIF, JPEG XL и RAW через системные кодеки Windows и macOS.
 
+[0.2.1]: https://github.com/vladimirdeynichenko/rilux/releases/tag/v0.2.1
 [0.2.0]: https://github.com/vladimirdeynichenko/rilux/releases/tag/v0.2.0

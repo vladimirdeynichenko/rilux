@@ -92,7 +92,7 @@ $un = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Rilux'
 Set-Reg $un 'DisplayName' $AppName
 Set-Reg $un 'DisplayIcon' "`"$Exe`",0"
 Set-Reg $un 'Publisher' $AppName
-Set-Reg $un 'DisplayVersion' '0.2.0'
+Set-Reg $un 'DisplayVersion' '0.2.1'
 Set-Reg $un 'InstallLocation' $Dir
 Set-Reg $un 'UninstallString' "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$Dir\uninstall.ps1`""
 New-ItemProperty -LiteralPath "Registry::HKEY_CURRENT_USER\$un" -Name 'NoModify' -Value 1 -PropertyType DWord -Force | Out-Null

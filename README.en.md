@@ -15,7 +15,7 @@
 
 **Rilux** is a fast, no-frills image viewer. Images open instantly, and the panels hide
 themselves so nothing distracts from the picture. It is written in Rust and ships as a single
-~12 MB file — no browser engine, no background services.
+~13 MB file — no browser engine, no background services.
 
 Smooth zoom, EXIF and histogram, side-by-side comparison and picking, cropping and saving to
 other formats, slideshow and multi-photo printing — the same on Windows, macOS and Linux.
@@ -48,8 +48,8 @@ other formats, slideshow and multi-photo printing — the same on Windows, macOS
   changes); PNG, BMP, TIFF, TGA and QOI are rewritten losslessly.
 - **Crop** with the mouse: free, original ratio, 1:1, 4:3, 3:2, 16:9 — into the same file
   (with undo) or a copy.
-- **Save As:** JPEG, PNG or lossless WebP with size and quality; the resulting file size is
-  shown in advance. The colour profile is kept, shooting data is optional.
+- **Save As:** JPEG, PNG and WebP (lossy or lossless) with size and quality. Files are
+  optimised, and the size and difference from the original are shown in advance. The colour profile is kept, shooting data is optional.
 - **Delete to Trash with undo:** the file can be restored for 8 seconds.
 - **Copy the image itself** to the clipboard.
 - **Sort** by name, date or size; **auto-refresh** when files in the folder change.

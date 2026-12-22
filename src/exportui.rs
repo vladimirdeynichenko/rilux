@@ -32,6 +32,10 @@ pub struct ExportUi {
     pub params: Params,
     /// Вес файла для уже посчитанных параметров.
     pub weight: Option<(Params, Result<u64, String>)>,
+    /// Вес исходного файла и качество, если это JPEG.
+    origin: (u64, Option<u8>),
+    /// Качество, выбранное программой, — в настройки не попадает.
+    auto_quality: Option<u8>,
     asked: Option<Params>,
     changed: Instant,
     tx: mpsc::Sender<Cmd>,
@@ -87,6 +91,19 @@ fn worker(path: PathBuf, xf: Xf, crop: Option<[u32; 4]>, rx: mpsc::Receiver<Cmd>
     }
 }
 
+/// «на 34% меньше исходного» и признак того, что файл стал тяжелее.
+fn compare(new: u64, old: u64) -> (String, bool) {
+    if new == old {
+        return ("исходный уже хорошо сжат, сохранится как есть".into(), false);
+    }
+    let k = new as f64 / old as f64;
+    if k >= 1.995 {
+        return (format!("в {} раза тяжелее исходного", format!("{k:.1}").replace('.', ",")), true);
+    }
+    let pct = ((k - 1.0).abs() * 100.0).round().max(1.0);
+    if k < 1.0 { (format!("на {pct:.0}% меньше исходного"), false) } else { (format!("на {pct:.0}% тяжелее исходного"), true) }
+}
+
 impl App {
     pub fn open_export(&mut self, ctx: &egui::Context) {
         let Some(cur) = &self.current else { return };
@@ -96,6 +113,11 @@ impl App {
         let full = crop.map(|c| [c[2], c[3]]).unwrap_or([size.x as u32, size.y as u32]);
         let path = cur.path.clone();
         let xf = self.xf;
+        let file = std::fs::read(&path).unwrap_or_default();
+        let source_q = export::jpeg_info(&file).map(|j| j.quality);
+        // Выше исходного качества файл станет тяжелее, но не лучше.
+        let auto_quality = source_q.map(|q| q.max(30)).filter(|q| *q < self.export_params.quality);
+        let quality = auto_quality.unwrap_or(self.export_params.quality);
         let (tx, rx) = mpsc::channel();
         let (p, mtx, c) = (path.clone(), self.msg_tx.clone(), ctx.clone());
         let worker = std::thread::spawn(move || worker(p, xf, crop, rx, mtx, c));
@@ -104,7 +126,9 @@ impl App {
             crop,
             xf,
             full,
-            params: Params { size: full, ..self.export_params },
+            params: Params { size: full, quality, ..self.export_params },
+            origin: (file.len() as u64, source_q),
+            auto_quality,
             weight: None,
             asked: None,
             changed: Instant::now(),
@@ -155,8 +179,11 @@ impl App {
                     if let Some(i) = segmented(ui, pal, &names, sel, true) {
                         st.params.format = Format::ALL[i].0;
                     }
-                    if st.params.format == Format::Jpeg {
-                        label(ui, "Качество");
+                    if st.params.format.is_lossy() {
+                        match st.origin.1 {
+                            Some(q) => label(ui, &format!("Качество (у исходного ≈ {q})")),
+                            None => label(ui, "Качество"),
+                        }
                         ui.spacing_mut().slider_width = 320.0;
                         ui.add(egui::Slider::new(&mut st.params.quality, 30..=100));
                     }
@@ -189,12 +216,22 @@ impl App {
                         ui.label(RichText::new("В JPEG нет прозрачности: фон станет белым.").size(12.0).color(pal.text_dim));
                     }
                     ui.add_space(6.0);
+                    let warn = Color32::from_rgb(222, 120, 40);
+                    let (text, err, col) = match &st.weight {
+                        Some((p, Ok(n))) if *p == st.params => {
+                            let (note, heavier) = compare(*n, st.origin.0);
+                            (format!("{} — {note}", human_size(*n)), false, if heavier { warn } else { pal.text })
+                        }
+                        Some((p, Err(e))) if *p == st.params => (format!("Не получится: {e}"), true, warn),
+                        _ => ("Сжимаю и считаю вес…".to_string(), false, pal.text_dim),
+                    };
+                    ui.label(RichText::new(text).size(14.0).color(col));
+                    if col == warn && !err && !st.params.format.is_lossy() {
+                        let t = "Этот формат хранит каждую точку. Для фотографий легче JPEG и WebP.";
+                        ui.label(RichText::new(t).size(12.0).color(pal.text_dim));
+                    }
+                    ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        let (text, err) = match &st.weight {
-                            Some((p, Ok(n))) if *p == st.params => (format!("Вес файла: {}", human_size(*n)), false),
-                            Some((p, Err(e))) if *p == st.params => (format!("Не получится: {e}"), true),
-                            _ => ("Считаю вес…".to_string(), false),
-                        };
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             let save = egui::Button::new(RichText::new("Сохранить…").color(Color32::WHITE))
                                 .fill(pal.accent)
@@ -206,9 +243,6 @@ impl App {
                             if ui.add(egui::Button::new("Отмена").min_size(vec2(84.0, 32.0)).rounding(9.0)).clicked() {
                                 acts.push(Action::Escape);
                             }
-                            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                ui.add(egui::Label::new(RichText::new(text).size(13.5).color(pal.text)).truncate());
-                            });
                         });
                     });
                 });
@@ -225,7 +259,8 @@ impl App {
                 ctx.request_repaint_after(Duration::from_millis(100));
             }
         }
-        self.export_params = st.params;
+        let quality = if st.auto_quality == Some(st.params.quality) { self.export_params.quality } else { st.params.quality };
+        self.export_params = Params { quality, ..st.params };
         self.actions.extend(acts);
     }
 

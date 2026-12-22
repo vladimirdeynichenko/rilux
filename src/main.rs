@@ -521,7 +521,7 @@ impl App {
             marks_rect: Rect::NOTHING,
             export_params: export::Params {
                 format: get(cc, "export_format", export::Format::parse).unwrap_or(export::Format::Jpeg),
-                quality: get(cc, "export_quality", |v| v.parse().ok()).unwrap_or(90).clamp(30, 100),
+                quality: get(cc, "export_quality", |v| v.parse().ok()).unwrap_or(82).clamp(30, 100),
                 size: [0, 0],
                 keep_meta: get(cc, "export_meta", parse_bool).unwrap_or(true),
             },
@@ -1612,7 +1612,7 @@ impl eframe::App for App {
         storage.set_string("sort_rev", self.sort_rev.to_string());
         storage.set_string("slide_interval", self.slide_interval.to_string());
         storage.set_string("confirm_delete", self.confirm_delete.to_string());
-        storage.set_string("export_format", self.export_params.format.ext().to_string());
+        storage.set_string("export_format", self.export_params.format.key().to_string());
         storage.set_string("export_quality", self.export_params.quality.to_string());
         storage.set_string("export_meta", self.export_params.keep_meta.to_string());
         storage.set_string("dest_dir", self.dest_dir.as_ref().map(|d| d.display().to_string()).unwrap_or_default());

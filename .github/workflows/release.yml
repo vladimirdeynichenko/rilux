@@ -60,6 +60,11 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+      - name: Описание из CHANGELOG
+        run: |
+          awk -v v="[${GITHUB_REF_NAME#v}]" '/^## /{on=index($0,v)>0;next} /^\[/{on=0} on' CHANGELOG.md > notes.md
+          cat notes.md
       - uses: actions/download-artifact@v8
         with:
           path: dist
@@ -67,5 +72,6 @@ jobs:
       - uses: softprops/action-gh-release@v3
         with:
           draft: true
+          body_path: notes.md
           generate_release_notes: true
           files: dist/*

@@ -55,6 +55,9 @@ Invoke-Scene 'light'       'Фрактал.png'         'shot'                  
 Invoke-Scene 'transparent' 'Прозрачность.png'    'shot'
 Invoke-Scene 'pixel'       'Пиксель-арт.png'     'zoom=26;wait=1;shot'                                       @{ pixel = 'true' }
 Invoke-Scene 'print'       'Абстракция.jpg'      'act=Print;wait=0.4;print=all:4;wait=2.5;shot'
+Invoke-Scene 'crop'        'Дюны.jpg'            'key=X;wait=0.8;click=813,964;wait=0.8;shot'
+Invoke-Scene 'export'      'Северное сияние.jpg' 'act=SaveAs;wait=3;shot'
+Invoke-Scene 'picks'       'Абстракция.jpg'      'key=M;wait=0.6;key=Right;wait=0.6;key=Right;wait=0.6;key=M;wait=0.6;key=Right;wait=0.6;key=Right;wait=0.6;key=Right;wait=0.6;key=M;wait=4;shot' @{ strip = 'true' }
 Invoke-Scene 'menu'        'Дюны.jpg'            'more;wait=0.8;shot'                           @{ strip = 'true' }
 $icon = Join-Path $work 'icon.png'
 & $exe --write-icon $icon

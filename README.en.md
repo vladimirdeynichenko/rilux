@@ -17,8 +17,8 @@
 themselves so nothing distracts from the picture. It is written in Rust and ships as a single
 ~12 MB file — no browser engine, no background services.
 
-Smooth zoom, dark and light themes, EXIF and histogram, side-by-side comparison, slideshow
-and multi-photo printing — the same on Windows, macOS and Linux.
+Smooth zoom, EXIF and histogram, side-by-side comparison and picking, cropping and saving to
+other formats, slideshow and multi-photo printing — the same on Windows, macOS and Linux.
 
 > The interface is currently in Russian.
 
@@ -73,14 +73,16 @@ WIC on Windows, ImageIO on macOS.
 
 | | |
 |:---:|:---:|
+| <img src="docs/screenshots/crop.webp" alt="Cropping with a 16:9 ratio"> | <img src="docs/screenshots/export.webp" alt="Save As dialog"> |
+| **Crop** with a choice of ratios | **Save As:** format, dimensions and file size |
+| <img src="docs/screenshots/picks.webp" alt="Marked images and the picking panel"> | <img src="docs/screenshots/menu.webp" alt="Settings menu"> |
+| **Picking:** marks and batch actions | **“…” menu:** window opacity, slideshow, sorting |
 | <img src="docs/screenshots/info.webp" alt="Info panel with EXIF and histogram"> | <img src="docs/screenshots/compare.webp" alt="Comparing two images"> |
 | **Info:** EXIF, GPS and histogram | **Compare** two images with shared zoom |
 | <img src="docs/screenshots/print.webp" alt="Print preview, 4 images per sheet"> | <img src="docs/screenshots/light.webp" alt="Light theme"> |
 | **Print:** several images per sheet | **Light theme** |
 | <img src="docs/screenshots/pixel.webp" alt="Pixel mode with grid"> | <img src="docs/screenshots/transparent.webp" alt="Checkerboard behind a transparent PNG"> |
 | **Pixel mode** with grid | **Checkerboard** behind transparency |
-| <img src="docs/screenshots/menu.webp" alt="Settings menu"> | |
-| **“…” menu:** window opacity, slideshow, sorting | |
 
 <sub>Demo images are generated procedurally by <code>scripts/docs/demo_images.py</code>.</sub>
 

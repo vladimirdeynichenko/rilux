@@ -17,8 +17,8 @@
 а панели сами прячутся, чтобы ничто не отвлекало от картинки. Программа написана на Rust,
 это один файл размером около 12 МБ — без браузерного движка и фоновых служб.
 
-Плавный зум, тёмная и светлая темы, EXIF и гистограмма, сравнение снимков, слайд-шоу
-и печать нескольких фото на листе — одинаково на Windows, macOS и Linux.
+Плавный зум, EXIF и гистограмма, сравнение и отбор снимков, обрезка и сохранение в другом
+формате, слайд-шоу и печать нескольких фото на листе — одинаково на Windows, macOS и Linux.
 
 <p align="center">
   <a href="https://github.com/vladimirdeynichenko/rilux/releases/latest"><b>⬇ Скачать Rilux</b></a>
@@ -71,14 +71,16 @@ WIC в Windows, ImageIO в macOS.
 
 | | |
 |:---:|:---:|
+| <img src="docs/screenshots/crop.webp" alt="Обрезка с пропорциями 16:9"> | <img src="docs/screenshots/export.webp" alt="Окно «Сохранить как»"> |
+| **Обрезка** с выбором пропорций | **«Сохранить как»:** формат, размер и вес файла |
+| <img src="docs/screenshots/picks.webp" alt="Отмеченные снимки и панель отбора"> | <img src="docs/screenshots/menu.webp" alt="Меню настроек"> |
+| **Отбор:** отметки и действия с отмеченными | **Меню «…»:** прозрачность окна, слайд-шоу, сортировка |
 | <img src="docs/screenshots/info.webp" alt="Панель сведений с EXIF и гистограммой"> | <img src="docs/screenshots/compare.webp" alt="Сравнение двух снимков"> |
 | **Сведения:** EXIF, GPS и гистограмма | **Сравнение** двух снимков с общим зумом |
 | <img src="docs/screenshots/print.webp" alt="Предпросмотр печати, 4 снимка на листе"> | <img src="docs/screenshots/light.webp" alt="Светлая тема"> |
 | **Печать:** несколько снимков на листе | **Светлая тема** |
 | <img src="docs/screenshots/pixel.webp" alt="Пиксельный режим с сеткой"> | <img src="docs/screenshots/transparent.webp" alt="Шахматный фон под прозрачным PNG"> |
 | **Пиксельный режим** с сеткой | **Шахматный фон** под прозрачностью |
-| <img src="docs/screenshots/menu.webp" alt="Меню настроек"> | |
-| **Меню «…»:** прозрачность окна, слайд-шоу, сортировка | |
 
 <sub>Снимки в демонстрации сгенерированы программно скриптом <code>scripts/docs/demo_images.py</code>.</sub>
 

@@ -36,6 +36,9 @@ RUSTFLAGS="-D warnings" cargo build --release
 | `src/loader.rs`, `src/pool.rs` | Фоновая загрузка и декодирование, кэш |
 | `src/meta.rs` | EXIF, GPS, гистограмма |
 | `src/edit.rs` | Поворот и отражение с сохранением в файл |
+| `src/crop.rs` | Обрезка: рамка, пропорции, панель |
+| `src/export.rs`, `src/exportui.rs` | Кодирование в JPEG, PNG и WebP, окно «Сохранить как» |
+| `src/picks.rs` | Отметки, перемещение и копирование в папку, переименование, отмена |
 | `src/layout.rs`, `src/printui.rs` | Раскладка листа и окно печати |
 | `src/print.rs`, `src/pdf.rs` | Печать в Windows / PDF для macOS и Linux |
 | `src/wic.rs`, `src/sysutil.rs` | Windows: кодеки WIC, Корзина, Проводник, один экземпляр |

@@ -1,7 +1,10 @@
 ﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod capture;
+mod crop;
 mod edit;
+mod export;
+mod exportui;
 mod icon_pixels;
 mod layout;
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -10,6 +13,7 @@ mod loader;
 #[cfg(target_os = "macos")]
 mod macos;
 mod meta;
+mod picks;
 #[cfg(any(not(windows), test))]
 mod pdf;
 mod pool;
@@ -268,6 +272,7 @@ pub struct Slideshow {
 pub struct PendingDelete {
     pub path: PathBuf,
     pub at: Instant,
+    pub marked: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -294,9 +299,26 @@ pub enum Action {
     Reveal,
     CopyPath,
     CopyImage,
+    Crop,
+    CropSave,
+    SaveAs,
+    ExportSave,
+    Mark,
+    OnlyMarked,
+    MarksCopy,
+    MarksMove,
+    MarksDelete,
+    MarksClear,
+    MoveTo,
+    MoveToOther,
+    CopyTo,
+    CopyToOther,
+    Rename,
+    ConfirmRename,
     Delete,
     ConfirmDelete,
     Undo,
+    UndoDelete,
     Info,
     Strip,
     Compare,
@@ -313,6 +335,11 @@ pub enum Msg {
     PrintDone(Option<String>),
     Saved(PathBuf, Result<(), String>),
     Fs(Vec<PathBuf>),
+    /// Файл обрезан: прежнее содержимое — для отмены.
+    Cropped(PathBuf, Result<Vec<u8>, String>),
+    Weight(PathBuf, export::Params, Result<u64, String>),
+    Exported(PathBuf, Result<u64, String>),
+    Transferred(picks::Transfer, Vec<(PathBuf, PathBuf)>, Vec<String>),
 }
 
 // ───────────────────────────── приложение ─────────────────────────────
@@ -363,10 +390,26 @@ pub struct App {
     pub compare: Option<(Shown, Xf)>,
     pub slideshow: Option<Slideshow>,
     pub pending_deletes: Vec<PendingDelete>,
-    pub confirm: Option<PathBuf>,
+    /// Файлы, удаление которых ждёт подтверждения.
+    pub confirm: Option<Vec<PathBuf>>,
+    pub crop: Option<crop::CropUi>,
+    pub export: Option<exportui::ExportUi>,
+    pub rename: Option<picks::RenameUi>,
+    pub undo_ops: Vec<picks::UndoOp>,
+    /// Потоки, запись которых надо дождаться при выходе.
+    pub jobs: Vec<std::thread::JoinHandle<()>>,
+
+    // отбор
+    pub marks: HashSet<PathBuf>,
+    pub only_marked: bool,
+    pub keep_shown: Option<PathBuf>,
+    pub dest_dir: Option<PathBuf>,
+    pub marks_rect: Rect,
+    pub export_params: export::Params,
+
     pub dont_ask: bool,
     pub print_ui: Option<printui::PrintUi>,
-    capture: Option<capture::Capture>,
+    pub capture: Option<capture::Capture>,
     pub print_opts: layout::Opts,
 
     pub strip_scroll: f32,
@@ -466,6 +509,22 @@ impl App {
             slideshow: None,
             pending_deletes: Vec::new(),
             confirm: None,
+            crop: None,
+            export: None,
+            rename: None,
+            undo_ops: Vec::new(),
+            jobs: Vec::new(),
+            marks: get(cc, "marks", |v| Some(v.lines().filter(|l| !l.is_empty()).map(PathBuf::from).collect())).unwrap_or_default(),
+            only_marked: false,
+            keep_shown: None,
+            dest_dir: get(cc, "dest_dir", |v| (!v.is_empty()).then(|| PathBuf::from(v))),
+            marks_rect: Rect::NOTHING,
+            export_params: export::Params {
+                format: get(cc, "export_format", export::Format::parse).unwrap_or(export::Format::Jpeg),
+                quality: get(cc, "export_quality", |v| v.parse().ok()).unwrap_or(90).clamp(30, 100),
+                size: [0, 0],
+                keep_meta: get(cc, "export_meta", parse_bool).unwrap_or(true),
+            },
             dont_ask: false,
             print_ui: None,
             print_opts: layout::Opts::default(),
@@ -508,7 +567,7 @@ impl App {
     }
 
     pub fn modal_open(&self) -> bool {
-        self.confirm.is_some() || self.print_ui.is_some()
+        self.confirm.is_some() || self.print_ui.is_some() || self.export.is_some() || self.rename.is_some()
     }
 
     // ───────────── список файлов ─────────────
@@ -516,6 +575,9 @@ impl App {
     fn listing(&self, dir: &Path) -> Vec<PathBuf> {
         let mut v = loader::list_dir(dir);
         v.retain(|f| !self.pending_deletes.iter().any(|d| d.path == f.path));
+        if self.only_marked {
+            v.retain(|f| self.marks.contains(&f.path) || self.keep_shown.as_ref() == Some(&f.path));
+        }
         loader::sort_files(&mut v, self.sort, self.sort_rev);
         v.into_iter().map(|f| f.path).collect()
     }
@@ -529,6 +591,10 @@ impl App {
 
     fn open_path(&mut self, ctx: &egui::Context, path: PathBuf) {
         let path = std::path::absolute(&path).unwrap_or(path);
+        self.only_marked = false;
+        self.crop = None;
+        self.export = None;
+        self.rename = None;
         if path.is_dir() {
             let files = self.listing(&path);
             if files.is_empty() {
@@ -576,6 +642,18 @@ impl App {
             }
         }
         self.watched_dir = Some(dir.to_path_buf());
+        self.purge_marks(dir);
+    }
+
+    /// Забывает отметки файлов, которых в папке больше нет.
+    fn purge_marks(&mut self, dir: &Path) {
+        if self.marks.iter().any(|p| p.parent() == Some(dir)) {
+            let there: HashSet<PathBuf> = loader::list_dir(dir).into_iter().map(|f| f.path).collect();
+            // Пустой ответ — скорее отключённый диск, чем пустая папка.
+            if !there.is_empty() {
+                self.marks.retain(|p| p.parent() != Some(dir) || there.contains(p));
+            }
+        }
     }
 
     /// Перечитывает папку после изменений на диске (с задержкой-«антидребезгом»).
@@ -587,6 +665,10 @@ impl App {
         for p in &changed {
             self.cache.remove(p);
             self.thumbs.remove(p);
+        }
+        self.purge_marks(&dir);
+        if self.only_marked && self.marked_here().is_empty() {
+            self.only_marked = false;
         }
         let mut files = self.listing(&dir);
         if let Some(cur) = &cur {
@@ -717,6 +799,32 @@ impl App {
                         Err(e) => self.show_toast(format!("Не удалось сохранить: {e}")),
                     }
                 }
+                Msg::Cropped(path, res) => {
+                    self.busy = false;
+                    match res {
+                        Ok(old) => {
+                            let kind = picks::UndoKind::Content(path.clone(), old, picks::stamp(&path));
+                            self.undo_ops.push(picks::UndoOp { at: Instant::now(), kind });
+                            self.crop = None;
+                            self.reload(ctx, path);
+                            self.show_toast(theme::keys("Снимок обрезан. Отменить — Ctrl+Z"));
+                        }
+                        Err(e) => self.show_toast(format!("Не удалось обрезать: {e}")),
+                    }
+                }
+                Msg::Weight(path, params, res) => {
+                    if let Some(e) = self.export.as_mut().filter(|e| e.path == path) {
+                        e.weight = Some((params, res));
+                    }
+                }
+                Msg::Exported(path, res) => {
+                    self.busy = false;
+                    match res {
+                        Ok(n) => self.show_toast(format!("Сохранено: «{}», {}", file_name(&path), human_size(n))),
+                        Err(e) => self.show_toast(format!("Не удалось сохранить: {e}")),
+                    }
+                }
+                Msg::Transferred(kind, done, errors) => self.transferred(ctx, kind, done, errors),
                 Msg::Fs(paths) => {
                     self.fs_paths.extend(paths);
                     self.fs_dirty = Some(Instant::now());
@@ -746,6 +854,7 @@ impl App {
         self.prev = self.current.take().map(|s| (s, view));
         let now = Instant::now();
         self.current = Some(Shown { path, content, since: now });
+        self.crop = None;
         self.trans_start = now;
         self.trans_dir = dir;
         self.trans_fade = self.slideshow.is_some();
@@ -769,6 +878,7 @@ impl App {
         if let Some(cur) = &mut self.current {
             cur.content = content;
         }
+        self.crop = None;
         self.reset_xf();
         if self.fit {
             let z = self.fit_zoom();
@@ -892,12 +1002,56 @@ impl App {
                 if self.confirm.is_some() && i.key_pressed(Key::Enter) {
                     acts.push(Action::ConfirmDelete);
                 }
+                if self.rename.is_some() && i.key_pressed(Key::Enter) {
+                    acts.push(Action::ConfirmRename);
+                }
+                return (true, None);
+            }
+            // В режиме обрезки работают только её клавиши.
+            if let Some(c) = &mut self.crop {
+                if i.key_pressed(Key::Escape) {
+                    acts.push(Action::Escape);
+                }
+                if i.key_pressed(Key::Enter) {
+                    acts.push(Action::SaveAs);
+                }
+                if i.consume_key(Modifiers::COMMAND, Key::S) {
+                    acts.push(Action::CropSave);
+                }
+                if i.events.iter().any(|e| matches!(e, egui::Event::Copy)) {
+                    acts.push(Action::CopyImage);
+                }
+                let step = if i.modifiers.shift { 10.0 } else { 1.0 };
+                for (key, d) in [
+                    (Key::ArrowLeft, vec2(-step, 0.0)),
+                    (Key::ArrowRight, vec2(step, 0.0)),
+                    (Key::ArrowUp, vec2(0.0, -step)),
+                    (Key::ArrowDown, vec2(0.0, step)),
+                ] {
+                    if i.key_pressed(key) {
+                        c.nudge(d);
+                    }
+                }
+                for (key, act) in [
+                    (Key::Plus, Action::ZoomIn),
+                    (Key::Equals, Action::ZoomIn),
+                    (Key::Minus, Action::ZoomOut),
+                    (Key::Num0, Action::Fit),
+                    (Key::Num1, Action::Actual),
+                ] {
+                    if i.key_pressed(key) {
+                        acts.push(act);
+                    }
+                }
                 return (true, None);
             }
             let copy = i.events.iter().any(|e| matches!(e, egui::Event::Copy))
                 || (i.modifiers.command && i.key_pressed(Key::C));
             if copy {
                 acts.push(if i.modifiers.shift { Action::CopyPath } else { Action::CopyImage });
+            }
+            if i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::S) {
+                acts.push(Action::SaveAs);
             }
             let cmd = [
                 (Key::O, Action::Open),
@@ -920,6 +1074,7 @@ impl App {
                 }
             }
             if !i.modifiers.command && !i.modifiers.alt {
+                App::pick_keys(i, &mut acts);
                 let shift = i.modifiers.shift;
                 let map = [
                     (Key::ArrowRight, Action::Next),
@@ -949,6 +1104,7 @@ impl App {
                     (Key::C, Action::Compare),
                     (Key::B, Action::Checker),
                     (Key::P, Action::Pixel),
+                    (Key::X, Action::Crop),
                     (Key::Delete, Action::Delete),
                 ];
                 for (key, act) in map {
@@ -1046,23 +1202,47 @@ impl App {
                 Action::Delete => {
                     if let Some(cur) = &self.current {
                         let path = cur.path.clone();
-                        if self.confirm_delete {
-                            self.dont_ask = false;
-                            self.confirm = Some(path);
-                        } else {
-                            self.delete(ctx, path);
-                        }
+                        self.ask_delete(ctx, vec![path]);
                     }
                 }
+                Action::MarksDelete => {
+                    let files = self.marked_here();
+                    self.ask_delete(ctx, files);
+                }
+                Action::MarksCopy => {
+                    let files = self.marked_here();
+                    self.send_to_folder(ctx, files, picks::Transfer::Copy, true);
+                }
+                Action::MarksMove => {
+                    let files = self.marked_here();
+                    self.send_to_folder(ctx, files, picks::Transfer::Move, true);
+                }
+                Action::MoveTo | Action::MoveToOther | Action::CopyTo | Action::CopyToOther => {
+                    let files = self.current.iter().map(|c| c.path.clone()).collect();
+                    let mv = matches!(act, Action::MoveTo | Action::MoveToOther);
+                    let ask = matches!(act, Action::MoveToOther | Action::CopyToOther);
+                    let kind = if mv { picks::Transfer::Move } else { picks::Transfer::Copy };
+                    self.send_to_folder(ctx, files, kind, ask);
+                }
+                Action::Mark => self.toggle_mark(),
+                Action::OnlyMarked => self.toggle_only_marked(ctx),
+                Action::MarksClear => self.clear_marks(ctx),
+                Action::Rename if !self.busy => self.open_rename(),
+                Action::ConfirmRename => self.apply_rename(ctx),
+                Action::Crop if has && !self.busy => self.start_crop(ctx),
+                Action::CropSave if has => self.save_crop(),
+                Action::SaveAs if has && !self.busy => self.open_export(ctx),
+                Action::ExportSave => self.export_pick(),
                 Action::ConfirmDelete => {
-                    if let Some(path) = self.confirm.take() {
+                    if let Some(files) = self.confirm.take() {
                         if self.dont_ask {
                             self.confirm_delete = false;
                         }
-                        self.delete(ctx, path);
+                        self.delete(ctx, files);
                     }
                 }
-                Action::Undo => self.undo_delete(ctx),
+                Action::Undo => self.undo(ctx),
+                Action::UndoDelete => self.undo_delete(ctx),
                 Action::Info => self.show_info = !self.show_info,
                 Action::Strip => self.show_strip = !self.show_strip,
                 Action::Compare => self.toggle_compare(ctx),
@@ -1110,7 +1290,12 @@ impl App {
     }
 
     fn escape(&mut self, ctx: &egui::Context) {
-        if self.confirm.take().is_some() || self.print_ui.take().is_some() {
+        if self.confirm.take().is_some()
+            || self.print_ui.take().is_some()
+            || self.export.take().is_some()
+            || self.rename.take().is_some()
+            || self.crop.take().is_some()
+        {
             return;
         }
         if self.slideshow.is_some() {
@@ -1148,40 +1333,50 @@ impl App {
 
     // ───────────── удаление ─────────────
 
-    fn delete(&mut self, ctx: &egui::Context, path: PathBuf) {
-        let Some(pos) = self.files.iter().position(|p| *p == path) else { return };
-        self.files.remove(pos);
-        self.cache.remove(&path);
-        self.thumbs.remove(&path);
-        if self.compare.as_ref().is_some_and(|c| c.0.path == path) {
-            self.compare = None;
+    fn ask_delete(&mut self, ctx: &egui::Context, files: Vec<PathBuf>) {
+        if files.is_empty() || self.busy {
+            return;
         }
-        self.pending_deletes.push(PendingDelete { path, at: Instant::now() });
-        if self.files.is_empty() {
-            let view = self.view();
-            self.prev = self.current.take().map(|s| (s, view));
-            self.trans_start = Instant::now();
-            self.pending = None;
+        if self.confirm_delete {
+            self.dont_ask = false;
+            self.confirm = Some(files);
         } else {
-            self.go_to(ctx, pos.min(self.files.len() - 1), 1.0);
+            self.delete(ctx, files);
+        }
+    }
+
+    fn delete(&mut self, ctx: &egui::Context, files: Vec<PathBuf>) {
+        // Общее время — признак того, что файлы удалены и вернутся вместе.
+        let at = Instant::now();
+        for path in &files {
+            let marked = self.marks.remove(path);
+            self.pending_deletes.push(PendingDelete { path: path.clone(), at, marked });
+        }
+        self.remove_from_list(ctx, &files);
+    }
+
+    /// Отменяет последнее действие: удаление, перемещение, переименование или обрезку.
+    fn undo(&mut self, ctx: &egui::Context) {
+        let deleted = self.pending_deletes.last().map(|d| d.at);
+        match self.undo_ops.last().map(|o| o.at) {
+            Some(t) if deleted.is_none_or(|d| t > d) => {
+                if !self.busy {
+                    self.undo_op(ctx);
+                }
+            }
+            _ => self.undo_delete(ctx),
         }
     }
 
     fn undo_delete(&mut self, ctx: &egui::Context) {
-        let Some(d) = self.pending_deletes.pop() else {
+        let Some(at) = self.pending_deletes.last().map(|d| d.at) else {
             self.show_toast("Нечего отменять");
             return;
         };
-        let dir = d.path.parent().map(Path::to_path_buf);
-        self.files = match dir {
-            Some(dir) => self.listing(&dir),
-            None => vec![d.path.clone()],
-        };
-        if !self.files.contains(&d.path) {
-            self.files.push(d.path.clone());
-        }
-        let i = self.files.iter().position(|p| *p == d.path).unwrap_or(0);
-        self.go_to(ctx, i, -1.0);
+        let (back, keep): (Vec<_>, Vec<_>) = std::mem::take(&mut self.pending_deletes).into_iter().partition(|d| d.at == at);
+        self.pending_deletes = keep;
+        self.marks.extend(back.iter().filter(|d| d.marked).map(|d| d.path.clone()));
+        self.show_restored(ctx, &back[0].path);
         self.show_toast("Удаление отменено");
     }
 
@@ -1284,12 +1479,41 @@ impl App {
         self.show_toast("Сохранение…");
     }
 
+    fn save_crop(&mut self) {
+        let (Some(cur), Some(c)) = (&self.current, &self.crop) else { return };
+        if self.busy {
+            return;
+        }
+        if c.is_full() {
+            self.show_toast("Рамка охватывает весь снимок — обрезать нечего");
+            return;
+        }
+        let animated = cur.content.as_ref().is_ok_and(|e| e.frames.len() > 1);
+        if !edit::can_save(&cur.path) || animated {
+            self.show_toast("Этот формат нельзя перезаписать — сохраните копию");
+            return;
+        }
+        let (path, xf, crop, tx) = (cur.path.clone(), self.xf, c.pixels(), self.msg_tx.clone());
+        self.busy = true;
+        self.show_toast("Сохранение…");
+        self.jobs.push(std::thread::spawn(move || {
+            let res = std::panic::catch_unwind(|| export::overwrite(&path, xf, Some(crop)))
+                .unwrap_or_else(|_| Err("сбой кодировщика".into()));
+            let _ = tx.send(Msg::Cropped(path, res));
+        }));
+    }
+
     fn copy_image(&mut self, ctx: &egui::Context) {
         let Some(cur) = &self.current else { return };
         let (path, xf, tx, ctx) = (cur.path.clone(), self.xf, self.msg_tx.clone(), ctx.clone());
+        let crop = self.crop.as_ref().map(|c| c.pixels());
         self.show_toast("Копирование…");
         std::thread::spawn(move || {
-            let res = loader::load_full(&path).map(|img| xf.apply(img)).and_then(|img| {
+            let read = match crop {
+                Some(_) => export::load(&path, xf, crop).map(|s| s.img.into_rgba8()),
+                None => loader::load_full(&path).map(|img| xf.apply(img)),
+            };
+            let res = read.and_then(|img| {
                 let mut cb = arboard::Clipboard::new().map_err(|e| e.to_string())?;
                 cb.set_image(arboard::ImageData {
                     width: img.width() as usize,
@@ -1372,6 +1596,12 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if let Some(c) = &mut self.capture {
+            c.inject(raw);
+        }
+    }
+
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         storage.set_string("dark_mode", self.dark.to_string());
         storage.set_string("maximized", self.maximized.to_string());
@@ -1382,6 +1612,13 @@ impl eframe::App for App {
         storage.set_string("sort_rev", self.sort_rev.to_string());
         storage.set_string("slide_interval", self.slide_interval.to_string());
         storage.set_string("confirm_delete", self.confirm_delete.to_string());
+        storage.set_string("export_format", self.export_params.format.ext().to_string());
+        storage.set_string("export_quality", self.export_params.quality.to_string());
+        storage.set_string("export_meta", self.export_params.keep_meta.to_string());
+        storage.set_string("dest_dir", self.dest_dir.as_ref().map(|d| d.display().to_string()).unwrap_or_default());
+        let mut marks: Vec<String> = self.marks.iter().filter_map(|p| p.to_str().map(str::to_string)).collect();
+        marks.sort();
+        storage.set_string("marks", marks.join("\n"));
         storage.set_string("strip", self.show_strip.to_string());
         storage.set_string("info", self.show_info.to_string());
         // Пустое значение не разберётся как WindowSettings — геометрия не восстановится.
@@ -1389,6 +1626,9 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        for j in self.jobs.drain(..) {
+            let _ = j.join();
+        }
         self.commit_deletes(true);
         #[cfg(all(unix, not(target_os = "macos")))]
         if self.single_window {
@@ -1421,6 +1661,11 @@ impl eframe::App for App {
         self.poll(ctx);
         self.handle_input(ctx);
         self.commit_deletes(false);
+        self.jobs.retain(|j| !j.is_finished());
+        // Прежние снимки для отмены хранятся в памяти — держим только последние.
+        while self.undo_ops.len() > 20 {
+            self.undo_ops.remove(0);
+        }
         if !self.pending_deletes.is_empty() {
             ctx.request_repaint_after(Duration::from_millis(250));
         }

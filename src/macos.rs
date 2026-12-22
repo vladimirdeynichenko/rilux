@@ -64,6 +64,11 @@ pub fn system_is_dark() -> bool {
 
 /// HEIC, AVIF, RAW и прочее, что понимает ImageIO: конвертируем через `sips` в PNG.
 pub fn sips_load(path: &Path) -> Result<RgbaImage, String> {
+    sips(path, |png| image::open(png).map(|i| i.to_rgba8()).map_err(|e| e.to_string()))
+}
+
+/// Конвертирует файл во временный PNG и передаёт его `read`.
+pub fn sips<T>(path: &Path, read: impl FnOnce(&Path) -> Result<T, String>) -> Result<T, String> {
     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let out = std::env::temp_dir().join(format!("rilux-{}-{n}.png", std::process::id()));
@@ -75,7 +80,7 @@ pub fn sips_load(path: &Path) -> Result<RgbaImage, String> {
         .output()
         .map_err(|e| format!("sips: {e}"))?;
     let res = if status.status.success() {
-        image::open(&out).map(|i| i.to_rgba8()).map_err(|e| e.to_string())
+        read(&out)
     } else {
         Err("формат не поддерживается".into())
     };

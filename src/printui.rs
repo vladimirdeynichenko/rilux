@@ -8,7 +8,7 @@ use eframe::egui::{
 use crate::edit::Xf;
 use crate::layout::{self, Fit, PER_SHEET};
 use crate::theme::Palette;
-use crate::ui::segmented;
+use crate::ui::{icon_button, icon_button_on, segmented, Icon};
 use crate::view::{corner_uvs, textured_quad};
 use crate::{file_name, Action, App, Msg};
 
@@ -127,9 +127,14 @@ impl App {
                         page = 0;
                     }
                     label(ui, "Ориентация");
-                    if let Some(i) = segmented(ui, pal, &["Книжная", "Альбомная"], opts.landscape as usize, true) {
-                        opts.landscape = i == 1;
-                    }
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 2.0;
+                        for (icon, tip, land) in [(Icon::Portrait, "Книжная", false), (Icon::Landscape, "Альбомная", true)] {
+                            if icon_button_on(ui, self.has_icons, icon, tip, true, opts.landscape == land, pal).clicked() {
+                                opts.landscape = land;
+                            }
+                        }
+                    });
                     ui.add_space(4.0);
                     ui.checkbox(&mut opts.auto_rotate, "Поворачивать снимки по листу");
                     ui.add_enabled(!all && cells.len() > 1, egui::Checkbox::new(&mut opts.repeat, "Заполнить лист копиями"));
@@ -149,11 +154,11 @@ impl App {
                 foot.set_clip_rect(footer);
                 let ui = &mut foot;
                 if pages.len() > 1 {
-                    if ui.add_enabled(page > 0, egui::Button::new("‹").min_size(vec2(30.0, 30.0))).clicked() {
+                    if icon_button(ui, self.has_icons, Icon::Prev, "Предыдущий лист", page > 0, pal).clicked() {
                         page -= 1;
                     }
                     ui.label(RichText::new(format!("{} / {}", page + 1, pages.len())).size(13.0).color(pal.text_dim));
-                    if ui.add_enabled(page + 1 < pages.len(), egui::Button::new("›").min_size(vec2(30.0, 30.0))).clicked() {
+                    if icon_button(ui, self.has_icons, Icon::Next, "Следующий лист", page + 1 < pages.len(), pal).clicked() {
                         page += 1;
                     }
                 }

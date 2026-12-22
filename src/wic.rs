@@ -16,6 +16,31 @@ pub fn load(path: &Path) -> Result<RgbaImage, String> {
     unsafe { load_inner(path).map_err(|e| e.message()) }
 }
 
+/// ICC-профиль первого кадра (например, Display P3 у HEIC с iPhone).
+pub fn icc(path: &Path) -> Option<Vec<u8>> {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let factory: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok()?;
+        let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+        let decoder = factory
+            .CreateDecoderFromFilename(PCWSTR(wide.as_ptr()), None, GENERIC_READ, WICDecodeMetadataCacheOnDemand)
+            .ok()?;
+        let frame = decoder.GetFrame(0).ok()?;
+        let mut ctx = [Some(factory.CreateColorContext().ok()?)];
+        let mut n = 0;
+        frame.GetColorContexts(&mut ctx, &mut n).ok()?;
+        let ctx = ctx[0].as_ref().filter(|_| n > 0)?;
+        if ctx.GetType().ok()? != WICColorContextProfile {
+            return None;
+        }
+        let mut len = 0;
+        let _ = ctx.GetProfileBytes(&mut [], &mut len);
+        let mut buf = vec![0u8; len as usize];
+        ctx.GetProfileBytes(&mut buf, &mut len).ok()?;
+        (!buf.is_empty()).then_some(buf)
+    }
+}
+
 unsafe fn load_inner(path: &Path) -> windows::core::Result<RgbaImage> {
     // Повторная инициализация в том же потоке безопасна (вернёт S_FALSE).
     let _ = CoInitializeEx(None, COINIT_MULTITHREADED);

@@ -46,9 +46,19 @@ and multi-photo printing — the same on Windows, macOS and Linux.
   GPS with a map link, and RGB/luminance histogram.
 - **Rotate and flip** and save to file. JPEG is not re-encoded (only the EXIF orientation
   changes); PNG, BMP, TIFF, TGA and QOI are rewritten losslessly.
+- **Crop** with the mouse: free, original ratio, 1:1, 4:3, 3:2, 16:9 — into the same file
+  (with undo) or a copy.
+- **Save As:** JPEG, PNG or lossless WebP with size and quality; the resulting file size is
+  shown in advance. The colour profile is kept, shooting data is optional.
 - **Delete to Trash with undo:** the file can be restored for 8 seconds.
 - **Copy the image itself** to the clipboard.
 - **Sort** by name, date or size; **auto-refresh** when files in the folder change.
+
+### Picking
+- **Mark** images with M and show only the marked ones; marks persist between launches.
+- **Copy, move or delete** all marked images at once.
+- **Move or copy to a folder with one key**, **rename** with F2. Moves and renames can be
+  undone with Ctrl+Z.
 
 ### Printing
 - Sheet preview: fit, fill, 10×15, 13×18, A5, A4.
@@ -138,6 +148,11 @@ On macOS use ⌘ instead of Ctrl.
 | Rotate / flip | R / Shift+R, H / V |
 | Save rotation to file | Ctrl+S |
 | Copy image / path | Ctrl+C / Ctrl+Shift+C |
+| Crop | X; Enter saves a copy, Ctrl+S writes to the same file |
+| Save As | Ctrl+Shift+S |
+| Mark / show marked only | M / Shift+M |
+| Move / copy to folder | F6 / F7 (with Shift — choose another folder) |
+| Rename | F2 |
 | Move to Trash / undo | Delete (⌘⌫ on macOS) / Ctrl+Z |
 | Thumbnail strip / info | S / I |
 | Compare | C (← → change the right image) |

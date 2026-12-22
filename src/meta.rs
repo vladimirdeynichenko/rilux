@@ -12,6 +12,17 @@ pub struct Meta {
     pub gps: Option<(f64, f64)>,
 }
 
+/// Исходный блок EXIF (в формате TIFF) для переноса в новый файл.
+pub fn raw_exif(path: &Path) -> Option<Vec<u8>> {
+    // У TIFF этот «блок» — весь файл целиком.
+    if matches!(crate::loader::ext_of(path).as_str(), "tif" | "tiff" | "dng" | "nef" | "arw" | "cr2") {
+        return None;
+    }
+    let mut reader = BufReader::new(File::open(path).ok()?);
+    let exif = exif::Reader::new().read_from_container(&mut reader).ok()?;
+    Some(exif.buf().to_vec())
+}
+
 pub fn read(path: &Path) -> Meta {
     let Ok(file) = File::open(path) else { return Meta::default() };
     let mut reader = BufReader::new(file);

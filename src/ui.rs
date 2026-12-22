@@ -39,6 +39,20 @@ pub enum Icon {
     Strip,
     More,
     Close,
+    Crop,
+    Star,
+    StarFill,
+    StarOff,
+    Free,
+    Swap,
+    Save,
+    SaveCopy,
+    CopyTo,
+    MoveTo,
+    Filter,
+    Undo,
+    Portrait,
+    Landscape,
 }
 
 impl Icon {
@@ -62,6 +76,17 @@ impl Icon {
             Icon::Strip => '\u{E8A9}',
             Icon::More => '\u{E712}',
             Icon::Close => '\u{E711}',
+            Icon::Crop => '\u{E7A8}',
+            Icon::Star => '\u{E734}',
+            Icon::StarFill => '\u{E735}',
+            Icon::Swap => '\u{E8AB}',
+            Icon::Save => '\u{E74E}',
+            Icon::SaveCopy => '\u{E792}',
+            Icon::CopyTo => '\u{E8C8}',
+            Icon::MoveTo => '\u{E8DE}',
+            Icon::Filter => '\u{E71C}',
+            Icon::Undo => '\u{E7A7}',
+            Icon::Free | Icon::Portrait | Icon::Landscape | Icon::StarOff => ' ',
         }
     }
 }
@@ -70,7 +95,9 @@ pub fn paint_icon(p: &egui::Painter, icons: bool, c: Pos2, icon: Icon, size: f32
     match icon {
         Icon::RotCw | Icon::RotCcw => paint_rotate(p, c, size * 0.45, color, matches!(icon, Icon::RotCw)),
         _ => {
-            if icons {
+            // Для этих значков в шрифте нет подходящих — рисуем сами.
+            let own = matches!(icon, Icon::Free | Icon::Portrait | Icon::Landscape | Icon::StarOff);
+            if icons && !own {
                 let g = icon.glyph();
                 p.text(c, Align2::CENTER_CENTER, g, FontId::new(size, FontFamily::Name("icons".into())), color);
             } else {
@@ -172,6 +199,71 @@ fn paint_vector(p: &egui::Painter, c: Pos2, icon: Icon, size: f32, color: Color3
             line(&[(-5.0, -5.0), (5.0, 5.0)]);
             line(&[(5.0, -5.0), (-5.0, 5.0)]);
         }
+        Icon::Crop => {
+            line(&[(-4.0, -7.0), (-4.0, 4.0), (7.0, 4.0)]);
+            line(&[(-7.0, -4.0), (4.0, -4.0), (4.0, 7.0)]);
+        }
+        Icon::Free => {
+            // Пунктирная рамка: выделение любой формы.
+            for s in [-1.0, 1.0] {
+                for (a, b) in [(-7.0, -4.0), (-1.6, 1.6), (4.0, 7.0)] {
+                    line(&[(a, 5.5 * s), (b, 5.5 * s)]);
+                }
+                line(&[(7.0 * s, -5.5), (7.0 * s, -3.0)]);
+                line(&[(7.0 * s, -1.2), (7.0 * s, 1.2)]);
+                line(&[(7.0 * s, 3.0), (7.0 * s, 5.5)]);
+            }
+        }
+        Icon::Portrait => rect(-4.5, -6.5, 4.5, 6.5, 1.5),
+        Icon::Landscape => rect(-6.5, -4.5, 6.5, 4.5, 1.5),
+        Icon::Swap => {
+            line(&[(-6.5, -3.0), (6.5, -3.0)]);
+            line(&[(3.5, -6.0), (6.5, -3.0), (3.5, 0.0)]);
+            line(&[(6.5, 3.5), (-6.5, 3.5)]);
+            line(&[(-3.5, 0.5), (-6.5, 3.5), (-3.5, 6.5)]);
+        }
+        Icon::Save | Icon::SaveCopy => {
+            closed(&[(-6.0, -6.0), (3.5, -6.0), (6.0, -3.5), (6.0, 6.0), (-6.0, 6.0)]);
+            line(&[(-3.0, -6.0), (-3.0, -2.5), (2.0, -2.5), (2.0, -6.0)]);
+            if matches!(icon, Icon::Save) {
+                line(&[(-3.5, 6.0), (-3.5, 1.0), (3.5, 1.0), (3.5, 6.0)]);
+            } else {
+                line(&[(-3.0, 2.0), (3.0, 2.0)]);
+                line(&[(0.0, -1.0), (0.0, 5.0)]);
+            }
+        }
+        Icon::CopyTo => {
+            rect(-3.0, -3.0, 6.0, 6.5, 1.5);
+            line(&[(-5.5, 3.0), (-5.5, -6.0), (3.0, -6.0)]);
+        }
+        Icon::MoveTo => {
+            line(&[(-7.0, 0.0), (-7.0, -5.0), (-2.5, -5.0), (-1.0, -3.2), (7.0, -3.2), (7.0, 5.5), (-1.0, 5.5)]);
+            line(&[(-7.0, 3.0), (1.5, 3.0)]);
+            line(&[(-1.0, 0.5), (1.5, 3.0), (-1.0, 5.5)]);
+        }
+        Icon::Filter => closed(&[(-6.5, -5.5), (6.5, -5.5), (1.5, 0.5), (1.5, 6.0), (-1.5, 4.0), (-1.5, 0.5)]),
+        Icon::Undo => {
+            line(&[(-2.5, -6.5), (-6.0, -3.0), (-2.5, 0.5)]);
+            line(&[(-6.0, -3.0), (2.0, -3.0), (5.0, -1.8), (6.3, 1.0), (5.0, 3.8), (2.0, 5.0), (-3.0, 5.0)]);
+        }
+        Icon::Star | Icon::StarFill | Icon::StarOff => {
+            let pt = |i: usize, r: f32| {
+                let a = (i as f32 * 36.0 - 90.0).to_radians();
+                (a.cos() * r, a.sin() * r + 0.5)
+            };
+            let pts: Vec<(f32, f32)> = (0..10).map(|i| pt(i, if i % 2 == 0 { 7.5 } else { 3.2 })).collect();
+            if matches!(icon, Icon::StarFill) {
+                // Звезда невыпуклая: заливаем её лучами из центра.
+                for i in 0..5 {
+                    let (a, b, d) = (pts[(i * 2 + 9) % 10], pts[i * 2], pts[i * 2 + 1]);
+                    p.add(Shape::convex_polygon(vec![at(0.0, 0.5), at(a.0, a.1), at(b.0, b.1), at(d.0, d.1)], color, Stroke::NONE));
+                }
+            }
+            closed(&pts);
+            if matches!(icon, Icon::StarOff) {
+                line(&[(-6.5, -6.5), (6.5, 6.5)]);
+            }
+        }
         Icon::RotCw | Icon::RotCcw => {}
     }
 }
@@ -180,7 +272,17 @@ pub fn icon_button(ui: &mut Ui, icons: bool, icon: Icon, tip: &str, enabled: boo
     icon_button_on(ui, icons, icon, tip, enabled, false, pal)
 }
 
-fn icon_button_on(ui: &mut Ui, icons: bool, icon: Icon, tip: &str, enabled: bool, on: bool, pal: &Palette) -> Response {
+/// Главное действие панели: значок на цветном фоне.
+pub fn icon_primary(ui: &mut Ui, icons: bool, icon: Icon, tip: &str, enabled: bool, pal: &Palette) -> Response {
+    let sense = if enabled { Sense::click() } else { Sense::hover() };
+    let (rect, resp) = ui.allocate_exact_size(vec2(44.0, 36.0), sense);
+    let k = if !enabled { 0.4 } else if resp.hovered() { 0.85 } else { 1.0 };
+    ui.painter().rect_filled(rect.shrink(2.0), 9.0, pal.accent.gamma_multiply(k));
+    paint_icon(ui.painter(), icons, rect.center(), icon, 16.0, Color32::WHITE);
+    resp.on_hover_text(keys(tip))
+}
+
+pub fn icon_button_on(ui: &mut Ui, icons: bool, icon: Icon, tip: &str, enabled: bool, on: bool, pal: &Palette) -> Response {
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (rect, resp) = ui.allocate_exact_size(vec2(36.0, 36.0), sense);
     let h = ui.ctx().animate_bool_with_time(resp.id.with("h"), resp.hovered() && enabled, 0.12);
@@ -212,7 +314,7 @@ pub fn pill(pal: &Palette) -> egui::Frame {
         .inner_margin(Margin::symmetric(6.0, 5.0))
 }
 
-fn separator(ui: &mut Ui, pal: &Palette) {
+pub fn separator(ui: &mut Ui, pal: &Palette) {
     let (r, _) = ui.allocate_exact_size(vec2(11.0, 36.0), Sense::hover());
     ui.painter().line_segment(
         [r.center_top() + vec2(0.0, 10.0), r.center_bottom() - vec2(0.0, 10.0)],
@@ -283,6 +385,9 @@ fn open_url(url: &str) {
 impl App {
     /// Нижняя граница свободного места над панелью инструментов и лентой.
     fn stack_bottom(&self) -> f32 {
+        if self.crop.is_some() {
+            return self.canvas.bottom();
+        }
         let base = self.area.bottom() - 18.0 - TOOLBAR_H - 10.0;
         if self.strip_rect.is_positive() {
             self.strip_rect.top() - 10.0
@@ -294,7 +399,7 @@ impl App {
     pub fn overlays(&mut self, ctx: &egui::Context, pal: &Palette) {
         let hover = ctx.input(|i| i.pointer.hover_pos());
         let over = |r: Rect| hover.is_some_and(|p| r.expand(10.0).contains(p));
-        let over_bar = over(self.toolbar_rect) || over(self.strip_rect);
+        let over_bar = over(self.toolbar_rect) || over(self.strip_rect) || over(self.marks_rect);
         let has_img = self.entry().is_some();
         let idle = self.last_activity.elapsed().as_secs_f32();
         let popup = ctx.memory(|m| m.is_popup_open(Id::new("more_popup")));
@@ -303,12 +408,23 @@ impl App {
         if visible && has_img && !over_bar {
             ctx.request_repaint_after(Duration::from_secs_f32((IDLE_HIDE - idle).max(0.05)));
         }
+        if self.crop.is_some() {
+            self.toolbar_rect = Rect::NOTHING;
+            self.strip_rect = Rect::NOTHING;
+            self.marks_rect = Rect::NOTHING;
+            if !modal {
+                self.crop_bar(ctx, pal);
+            }
+            self.toasts(ctx, pal);
+            return;
+        }
         let a = ctx.animate_bool_with_time(Id::new("overlay"), visible, 0.28);
         if !visible && a < 0.01 && (self.fullscreen || self.slideshow.is_some()) && hover.is_some() && !modal {
             ctx.set_cursor_icon(CursorIcon::None);
         }
         if a > 0.01 && !modal {
             self.info_chip(ctx, pal, a);
+            self.marks_bar(ctx, pal, a);
             self.toolbar(ctx, pal, a);
             let sa = ctx.animate_bool_with_time(Id::new("strip_t"), self.show_strip && self.files.len() > 1, 0.22);
             if sa > 0.01 {
@@ -320,6 +436,7 @@ impl App {
         } else {
             self.toolbar_rect = Rect::NOTHING;
             self.strip_rect = Rect::NOTHING;
+            self.marks_rect = Rect::NOTHING;
         }
         if !modal {
             self.undo_bar(ctx, pal);
@@ -359,6 +476,10 @@ impl App {
                     ui.set_max_width(max_w);
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 14.0;
+                        if self.is_marked() {
+                            let (r, _) = ui.allocate_exact_size(vec2(14.0, 16.0), Sense::hover());
+                            paint_icon(ui.painter(), self.has_icons, r.center(), Icon::StarFill, 14.0, pal.accent);
+                        }
                         ui.add(egui::Label::new(RichText::new(name).color(pal.text).size(14.5)).truncate());
                         ui.label(RichText::new(meta).color(pal.text_dim).size(13.0));
                         if let Some(c) = counter {
@@ -378,6 +499,8 @@ impl App {
         // Узкое окно (или открыта панель сведений): прячем то, что есть в меню и на клавишах.
         let compact = self.area.width() < 700.0;
         let tiny = self.area.width() < 470.0;
+        let roomy = self.area.width() >= 780.0;
+        let marked = self.is_marked();
         let zoom_text = format!("{:.0}%", self.target_zoom * 100.0);
         let icons = self.has_icons;
         let mut acts = Vec::new();
@@ -413,6 +536,13 @@ impl App {
                         if !tiny { separator(ui, pal); }
                         if !compact { tool(ui, icons, pal, acts, Icon::RotCcw, "Повернуть влево  (Shift+R)", has, Action::RotCcw); }
                         tool(ui, icons, pal, acts, Icon::RotCw, "Повернуть вправо  (R)", has, Action::RotCw);
+                        if roomy {
+                            tool(ui, icons, pal, acts, Icon::Crop, "Обрезать  (X)", has && !self.busy, Action::Crop);
+                            let star = if marked { Icon::StarFill } else { Icon::Star };
+                            if icon_button_on(ui, icons, star, "Отметить для отбора  (M)", has, marked, pal).clicked() {
+                                acts.push(Action::Mark);
+                            }
+                        }
                         separator(ui, pal);
                         if icon_button_on(ui, icons, Icon::Strip, "Лента миниатюр  (S)", multi, self.show_strip, pal).clicked() {
                             acts.push(Action::Strip);
@@ -483,6 +613,12 @@ impl App {
                 acts.push(Action::Compare);
             }
             ui.separator();
+            if menu_item(ui, "Обрезать", "X", has && !self.busy) {
+                acts.push(Action::Crop);
+            }
+            if menu_item(ui, "Сохранить как…", "Ctrl+Shift+S", has && !self.busy) {
+                acts.push(Action::SaveAs);
+            }
             if menu_item(ui, "Отразить по горизонтали", "H", has) {
                 acts.push(Action::FlipH);
             }
@@ -550,8 +686,20 @@ impl App {
         item(ui, "Открыть…", "Ctrl+O", true, Action::Open);
         item(ui, "Печать…", "Ctrl+P", has, Action::Print);
         item(ui, "Копировать изображение", "Ctrl+C", has, Action::CopyImage);
+        item(ui, "Сохранить как…", "Ctrl+Shift+S", has && !self.busy, Action::SaveAs);
+        item(ui, if self.is_marked() { "Снять отметку" } else { "Отметить" }, "M", cur, Action::Mark);
+        ui.menu_button("Файл", |ui| {
+            ui.set_min_width(250.0);
+            let en = cur && !self.busy;
+            item(ui, "Переименовать…", "F2", en, Action::Rename);
+            item(ui, "Переместить в папку", "F6", en, Action::MoveTo);
+            item(ui, "Переместить в другую папку…", "Shift+F6", en, Action::MoveToOther);
+            item(ui, "Скопировать в папку", "F7", en, Action::CopyTo);
+            item(ui, "Скопировать в другую папку…", "Shift+F7", en, Action::CopyToOther);
+        });
         item(ui, "В корзину", "Del", cur, Action::Delete);
         ui.separator();
+        item(ui, "Обрезать", "X", has && !self.busy, Action::Crop);
         item(ui, "Повернуть вправо", "R", has, Action::RotCw);
         item(ui, "Повернуть влево", "Shift+R", has, Action::RotCcw);
         item(ui, "Отразить по горизонтали", "H", has, Action::FlipH);
@@ -708,6 +856,11 @@ impl App {
                             clip.rect_stroke(cell.shrink(0.5), 8.0, Stroke::new(1.0_f32, pal.text_dim.gamma_multiply(h)));
                         }
                     }
+                    if self.marks.contains(path) {
+                        let c = cell.right_top() + vec2(-12.0, 12.0);
+                        clip.circle_filled(c, 9.0, pal.accent);
+                        paint_icon(&clip, self.has_icons, c, Icon::StarFill, 10.0, Color32::WHITE);
+                    }
                     if resp.on_hover_text(file_name(path)).clicked() {
                         clicked = Some(i);
                     }
@@ -738,17 +891,17 @@ impl App {
             .order(Order::Foreground)
             .show(ctx, |ui| {
                 pill(pal).inner_margin(Margin::symmetric(14.0, 6.0)).show(ui, |ui| {
+                    ui.spacing_mut().interact_size.y = 36.0;
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(text).size(13.5).color(pal.text));
-                        let b = egui::Button::new(RichText::new(keys("Отменить  Ctrl+Z")).color(pal.accent).size(13.5)).frame(false);
-                        if ui.add(b).clicked() {
+                        if icon_button_on(ui, self.has_icons, Icon::Undo, "Отменить  (Ctrl+Z)", true, true, pal).clicked() {
                             undo = true;
                         }
                     });
                 });
             });
         if undo {
-            self.actions.push(Action::Undo);
+            self.actions.push(Action::UndoDelete);
         }
     }
 
@@ -785,7 +938,7 @@ impl App {
                 let text = text.clone();
                 let mut y = self.stack_bottom() + (1.0 - a.min(1.0)) * 10.0;
                 if !self.pending_deletes.is_empty() {
-                    y -= 46.0;
+                    y -= 56.0;
                 }
                 egui::Area::new(Id::new("toast"))
                     .pivot(Align2::CENTER_BOTTOM)
@@ -795,6 +948,10 @@ impl App {
                     .show(ctx, |ui| {
                         ui.set_opacity(a);
                         pill(pal).inner_margin(Margin::symmetric(16.0, 9.0)).show(ui, |ui| {
+                            // Область запоминает ширину прошлого сообщения — задаём свою.
+                            let max = self.area.width() - 60.0;
+                            let g = ui.painter().layout(text.clone(), FontId::proportional(14.0), pal.text, max);
+                            ui.set_width(g.size().x.ceil() + 1.0);
                             ui.label(RichText::new(text).size(14.0).color(pal.text));
                         });
                     });
@@ -936,11 +1093,19 @@ impl App {
             self.confirm_dialog(ctx, pal, a);
         } else if self.print_ui.is_some() {
             self.print_preview(ctx, pal, a);
+        } else if self.export.is_some() {
+            self.export_dialog(ctx, pal, a);
+        } else if self.rename.is_some() {
+            self.rename_dialog(ctx, pal, a);
         }
     }
 
     fn confirm_dialog(&mut self, ctx: &egui::Context, pal: &Palette, a: f32) {
-        let Some(path) = self.confirm.clone() else { return };
+        let Some(files) = self.confirm.clone() else { return };
+        let what = match files.as_slice() {
+            [f] => format!("«{}»", file_name(f)),
+            _ => format!("Отмеченных снимков: {}", files.len()),
+        };
         let mut acts = Vec::new();
         egui::Area::new(Id::new("confirm"))
             .pivot(Align2::CENTER_CENTER)
@@ -955,8 +1120,7 @@ impl App {
                     ui.add(
                         egui::Label::new(
                             RichText::new(keys(&format!(
-                                "«{}»\nОтменить можно в течение {UNDO_WINDOW:.0} с (Ctrl+Z), а потом — из корзины.",
-                                file_name(&path)
+                                "{what}\nОтменить можно в течение {UNDO_WINDOW:.0} с (Ctrl+Z), а потом — из корзины."
                             )))
                             .size(13.5)
                             .color(pal.text_dim),

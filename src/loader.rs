@@ -275,11 +275,43 @@ fn decode_with_image(path: &Path, animated: bool) -> Result<(Frames, String), St
         }
     }
 
+    Ok((vec![(still(reader)?.0.into_rgba8(), Duration::ZERO)], name))
+}
+
+/// Первый кадр в исходной глубине цвета (с учётом EXIF-ориентации) и его ICC-профиль.
+fn still(reader: ImageReader<BufReader<File>>) -> Result<(DynamicImage, Option<Vec<u8>>), String> {
     let mut decoder = reader.into_decoder().map_err(es)?;
     let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
+    let icc = decoder.icc_profile().ok().flatten();
     let mut img = DynamicImage::from_decoder(decoder).map_err(es)?;
     img.apply_orientation(orientation);
-    Ok((vec![(img.into_rgba8(), Duration::ZERO)], name))
+    Ok((img, icc))
+}
+
+/// Снимок для сохранения в другой файл: полная глубина цвета и ICC-профиль.
+pub fn load_still(path: &Path) -> Result<(DynamicImage, Option<Vec<u8>>), String> {
+    if SVG_EXTS.contains(&ext_of(path).as_str()) {
+        return Ok((render_svg(path, SVG_DISPLAY_SIDE)?.into(), None));
+    }
+    let open = || -> Result<_, String> {
+        let mut r = ImageReader::open(path).map_err(es)?.with_guessed_format().map_err(es)?;
+        r.no_limits();
+        still(r)
+    };
+    match open() {
+        Ok(r) => Ok(r),
+        Err(err) => {
+            #[cfg(windows)]
+            if let Ok(img) = crate::wic::load(path) {
+                return Ok((img.into(), crate::wic::icc(path)));
+            }
+            #[cfg(target_os = "macos")]
+            if let Ok(r) = crate::macos::sips(path, load_still) {
+                return Ok(r);
+            }
+            Err(err)
+        }
+    }
 }
 
 fn try_animation(path: &Path, format: ImageFormat) -> Result<Option<Frames>, String> {

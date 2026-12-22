@@ -52,10 +52,16 @@ impl App {
         let full = ui.max_rect();
         let area = Rect::from_min_max(full.min, pos2(full.right() - panel_w, full.bottom()));
         self.area = area;
+        let cropping = self.crop.is_some();
         let comparing = self.compare.is_some();
         let left_half = comparing.then(|| Rect::from_min_max(area.min, pos2(area.center().x, area.bottom())));
         self.canvas = match left_half {
             Some(l) => Rect::from_min_max(pos2(l.right(), area.top()), area.max),
+            // Рамка и её ручки не должны попадать под панель обрезки.
+            None if cropping => Rect::from_min_max(
+                pos2(area.left(), area.top() + crate::crop::TOP_H),
+                pos2(area.right(), area.bottom() - crate::crop::BAR_H),
+            ),
             None => area,
         };
         let ctx = ui.ctx().clone();
@@ -89,7 +95,10 @@ impl App {
                     self.zoom_by((scroll.y * 0.0036).exp(), hover);
                 }
             }
-            self.dragging = resp.dragged_by(PointerButton::Primary);
+            if cropping {
+                self.crop_input(&ctx, &resp);
+            }
+            self.dragging = !cropping && resp.dragged_by(PointerButton::Primary);
             if self.dragging {
                 let mut d = resp.drag_delta();
                 // «Резинка» за краями изображения.
@@ -99,7 +108,7 @@ impl App {
                 self.offset += d;
                 self.target_offset = self.offset;
             }
-            if resp.double_clicked() {
+            if resp.double_clicked() && !cropping {
                 let hover = resp.interact_pointer_pos().map(map);
                 let fz = self.fit_zoom();
                 if self.fit || (self.target_zoom - fz).abs() < 1e-3 {
@@ -113,14 +122,14 @@ impl App {
             let big = s.x > self.canvas.width() + 1.0 || s.y > self.canvas.height() + 1.0;
             if self.dragging {
                 ctx.set_cursor_icon(CursorIcon::Grabbing);
-            } else if big && resp.hovered() {
+            } else if big && resp.hovered() && !cropping {
                 ctx.set_cursor_icon(CursorIcon::Grab);
             }
         } else {
             self.dragging = false;
         }
 
-        if !self.modal_open() {
+        if !self.modal_open() && !cropping {
             resp.context_menu(|ui| self.context_menu(ui));
         }
 
@@ -213,6 +222,8 @@ impl App {
                 label_chip(ui, pal, self.canvas, &file_name(&cur.path));
             }
         }
+
+        self.crop_paint(ui, pal);
 
         // Индикатор загрузки, если декодирование затянулось.
         if let Some(p) = &self.pending {

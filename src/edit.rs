@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, RgbaImage};
+use image::{DynamicImage, RgbaImage};
 
 use crate::loader::ext_of;
 
@@ -45,7 +45,7 @@ impl Xf {
         img
     }
 
-    fn apply_dyn(&self, img: DynamicImage) -> DynamicImage {
+    pub fn apply_dyn(&self, img: DynamicImage) -> DynamicImage {
         let mut img = match self.rot.rem_euclid(4) {
             1 => img.rotate90(),
             2 => img.rotate180(),
@@ -99,12 +99,12 @@ pub fn can_save(path: &Path) -> bool {
 pub fn save(path: &Path, xf: Xf) -> Result<(), String> {
     match ext_of(path).as_str() {
         "jpg" | "jpeg" | "jpe" | "jfif" => save_jpeg(path, xf),
-        "png" | "bmp" | "dib" | "tif" | "tiff" | "tga" | "qoi" => save_reencode(path, xf),
+        "png" | "bmp" | "dib" | "tif" | "tiff" | "tga" | "qoi" => crate::export::overwrite(path, xf, None).map(|_| ()),
         _ => Err("для этого формата сохранение поворота не поддерживается".into()),
     }
 }
 
-fn write_atomic(path: &Path, write: impl FnOnce(&Path) -> Result<(), String>) -> Result<(), String> {
+pub fn write_atomic(path: &Path, write: impl FnOnce(&Path) -> Result<(), String>) -> Result<(), String> {
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".rilux-tmp");
     let tmp = std::path::PathBuf::from(tmp);
@@ -115,23 +115,6 @@ fn write_atomic(path: &Path, write: impl FnOnce(&Path) -> Result<(), String>) ->
             Err(e)
         }
     }
-}
-
-fn save_reencode(path: &Path, xf: Xf) -> Result<(), String> {
-    let reader = ImageReader::open(path).map_err(|e| e.to_string())?.with_guessed_format().map_err(|e| e.to_string())?;
-    let format = reader.format().ok_or("неизвестный формат")?;
-    if format == ImageFormat::Png {
-        let f = std::io::BufReader::new(std::fs::File::open(path).map_err(|e| e.to_string())?);
-        if image::codecs::png::PngDecoder::new(f).and_then(|d| d.is_apng()).unwrap_or(false) {
-            return Err("анимированный PNG не поддерживается".into());
-        }
-    }
-    let mut decoder = reader.into_decoder().map_err(|e| e.to_string())?;
-    let orientation = decoder.orientation().unwrap_or(image::metadata::Orientation::NoTransforms);
-    let mut img = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
-    img.apply_orientation(orientation);
-    let img = xf.apply_dyn(img);
-    write_atomic(path, |tmp| img.save_with_format(tmp, format).map_err(|e| e.to_string()))
 }
 
 fn save_jpeg(path: &Path, xf: Xf) -> Result<(), String> {
@@ -208,6 +191,15 @@ impl Tiff<'_> {
     }
     fn p32(&self, v: u32) -> [u8; 4] {
         if self.le { v.to_le_bytes() } else { v.to_be_bytes() }
+    }
+    /// Смещения записей каталога.
+    fn entries(&self, ifd: usize) -> Option<Vec<usize>> {
+        let n = self.u16(ifd)? as usize;
+        (ifd + 2 + 12 * n <= self.d.len()).then(|| (0..n).map(|k| ifd + 2 + 12 * k).collect())
+    }
+    /// Одиночное значение SHORT или LONG.
+    fn value(&self, e: usize) -> Option<u32> {
+        if self.u16(e + 2)? == 3 { self.u16(e + 8).map(u32::from) } else { self.u32(e + 8) }
     }
     /// (смещение IFD0, число записей, смещение записи ориентации)
     fn ifd0(&self) -> Option<(usize, usize, Option<usize>)> {
@@ -313,6 +305,62 @@ impl Tiff<'_> {
     }
 }
 
+/// Готовит EXIF (блок TIFF) для нового файла: снимок уже повёрнут, поэтому
+/// ориентация обычная; встроенная миниатюра удаляется — на ней остался бы старый кадр.
+/// После обрезки по той же причине затираются и данные производителя камеры.
+pub fn clean_exif(tiff: &[u8], size: [u32; 2], cropped: bool) -> Option<Vec<u8>> {
+    let t = Tiff::new(tiff)?;
+    let (ifd, n, orientation) = t.ifd0()?;
+    let mut set: Vec<(usize, Vec<u8>)> = Vec::new();
+    let mut wipe: Vec<(usize, usize)> = Vec::new();
+    if let Some(e) = orientation {
+        set.push((e + 2, t.p16(3).to_vec()));
+        set.push((e + 4, t.p32(1).to_vec()));
+        set.push((e + 8, t.p16(1).to_vec()));
+    }
+    let next_at = ifd + 2 + 12 * n;
+    let next = t.u32(next_at).unwrap_or(0) as usize;
+    if next != 0 {
+        let (mut at, mut len) = (0, 0);
+        for e in t.entries(next)? {
+            match t.u16(e)? {
+                0x0201 | 0x0111 => at = t.value(e)? as usize,
+                0x0202 | 0x0117 => len = t.value(e)? as usize,
+                _ => {}
+            }
+        }
+        wipe.push((at, len));
+        set.push((next_at, vec![0; 4]));
+    }
+    let sub = t.entries(ifd)?.into_iter().find(|&e| t.u16(e) == Some(0x8769));
+    if let Some(sub) = sub.and_then(|e| t.u32(e + 8)) {
+        for e in t.entries(sub as usize)? {
+            match t.u16(e)? {
+                0x927C if cropped => {
+                    let len = t.u32(e + 4)? as usize;
+                    wipe.push(if len > 4 { (t.u32(e + 8)? as usize, len) } else { (e + 8, 4) });
+                }
+                tag @ (0xA002 | 0xA003) => {
+                    set.push((e + 2, t.p16(4).to_vec()));
+                    set.push((e + 4, t.p32(1).to_vec()));
+                    set.push((e + 8, t.p32(size[(tag - 0xA002) as usize]).to_vec()));
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut out = tiff.to_vec();
+    for (at, len) in wipe {
+        // Не удалось найти, что стирать, — лучше остаться без EXIF, чем со старым кадром.
+        out.get_mut(at..at.checked_add(len)?)?.fill(0);
+    }
+    for (at, v) in set {
+        out.get_mut(at..at + v.len())?.copy_from_slice(&v);
+    }
+    // Больше в один сегмент JPEG не помещается.
+    (out.len() < 65_000).then_some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -350,5 +398,41 @@ mod tests {
         let xf = Xf { rot: 1, fx: false, fy: false };
         let (u, v) = xf.src_uv(1.0, 0.0);
         assert!((u - 0.0).abs() < 1e-6 && (v - 0.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn clean_exif_drops_thumbnail_and_orientation() {
+        let mut t: Vec<u8> = b"II\x2A\0\x08\0\0\0".to_vec();
+        let entry = |tag: u16, ty: u16, n: u32, v: u32| {
+            let mut e = Vec::new();
+            e.extend(tag.to_le_bytes());
+            e.extend(ty.to_le_bytes());
+            e.extend(n.to_le_bytes());
+            e.extend(v.to_le_bytes());
+            e
+        };
+        // IFD0: ориентация 6 и указатель на ExifIFD; IFD1: миниатюра.
+        t.extend(2u16.to_le_bytes());
+        t.extend(entry(0x0112, 3, 1, 6));
+        t.extend(entry(0x8769, 4, 1, 68));
+        t.extend(38u32.to_le_bytes());
+        t.extend(2u16.to_le_bytes());
+        t.extend(entry(0x0201, 4, 1, 98));
+        t.extend(entry(0x0202, 4, 1, 5));
+        t.extend(0u32.to_le_bytes());
+        assert_eq!(t.len(), 68);
+        t.extend(2u16.to_le_bytes());
+        t.extend(entry(0x927C, 7, 5, 103));
+        t.extend(entry(0xA002, 3, 1, 4000));
+        t.extend(0u32.to_le_bytes());
+        t.extend(b"THUMBMAKER");
+        let c = clean_exif(&t, [100, 50], true).unwrap();
+        let x = Tiff::new(&c).unwrap();
+        assert_eq!(x.u16(18), Some(1));
+        assert_eq!(x.u32(34), Some(0));
+        assert_eq!(&c[98..108], &[0; 10]);
+        assert_eq!(x.u32(68 + 2 + 12 + 8), Some(100));
+        // Без обрезки данные камеры остаются.
+        assert_eq!(&clean_exif(&t, [100, 50], false).unwrap()[98..108], b"\0\0\0\0\0MAKER");
     }
 }

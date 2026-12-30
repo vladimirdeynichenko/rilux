@@ -97,28 +97,28 @@ impl App {
                     ui.set_width(settings_rect.width() - 12.0);
                     ui.spacing_mut().item_spacing.y = 6.0;
                     if wide {
-                        ui.label(RichText::new("Печать").size(19.0).color(pal.text));
+                        ui.label(RichText::new(t!("Печать", "Print")).size(19.0).color(pal.text));
                         ui.add_space(6.0);
                     }
                     let label = |ui: &mut Ui, t: &str| {
                         ui.add_space(4.0);
                         ui.label(RichText::new(t).size(12.0).color(pal.text_dim));
                     };
-                    label(ui, "Снимки");
-                    let n_all = format!("Все в папке ({})", self.files.len());
-                    if let Some(i) = segmented(ui, pal, &["Текущий", &n_all], all as usize, true) {
+                    label(ui, t!("Снимки", "Images"));
+                    let n_all = tf!("Все в папке ({})", "All in folder ({})", self.files.len());
+                    if let Some(i) = segmented(ui, pal, &[t!("Текущий", "Current"), &n_all], all as usize, true) {
                         new_all = i == 1;
                         page = 0;
                     }
-                    label(ui, "Размер на листе");
-                    let names: Vec<&str> = Fit::ALL.iter().map(|f| f.1).collect();
-                    let cur = Fit::ALL.iter().position(|f| f.0 == opts.fit).unwrap_or(0);
+                    label(ui, t!("Размер на листе", "Size on the sheet"));
+                    let names: Vec<&str> = Fit::all().iter().map(|f| f.1).collect();
+                    let cur = Fit::all().iter().position(|f| f.0 == opts.fit).unwrap_or(0);
                     if let Some(i) = segmented(ui, pal, &names, cur, true) {
-                        opts.fit = Fit::ALL[i].0;
+                        opts.fit = Fit::all()[i].0;
                         page = 0;
                     }
                     let sized = matches!(opts.fit, Fit::Size(..));
-                    label(ui, if sized { "На листе — сколько поместится" } else { "Снимков на листе" });
+                    label(ui, if sized { t!("На листе — сколько поместится", "As many as fit on the sheet") } else { t!("Снимков на листе", "Images per sheet") });
                     let per: Vec<String> = PER_SHEET.iter().map(|n| n.to_string()).collect();
                     let per: Vec<&str> = per.iter().map(String::as_str).collect();
                     let sel = PER_SHEET.iter().position(|&n| n == opts.per_sheet).unwrap_or(0);
@@ -126,22 +126,22 @@ impl App {
                         opts.per_sheet = PER_SHEET[i];
                         page = 0;
                     }
-                    label(ui, "Ориентация");
+                    label(ui, t!("Ориентация", "Orientation"));
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 2.0;
-                        for (icon, tip, land) in [(Icon::Portrait, "Книжная", false), (Icon::Landscape, "Альбомная", true)] {
+                        for (icon, tip, land) in [(Icon::Portrait, t!("Книжная", "Portrait"), false), (Icon::Landscape, t!("Альбомная", "Landscape"), true)] {
                             if icon_button_on(ui, self.has_icons, icon, tip, true, opts.landscape == land, pal).clicked() {
                                 opts.landscape = land;
                             }
                         }
                     });
                     ui.add_space(4.0);
-                    ui.checkbox(&mut opts.auto_rotate, "Поворачивать снимки по листу");
-                    ui.add_enabled(!all && cells.len() > 1, egui::Checkbox::new(&mut opts.repeat, "Заполнить лист копиями"));
+                    ui.checkbox(&mut opts.auto_rotate, t!("Поворачивать снимки по листу", "Rotate images to fit the sheet"));
+                    ui.add_enabled(!all && cells.len() > 1, egui::Checkbox::new(&mut opts.repeat, t!("Заполнить лист копиями", "Fill the sheet with copies")));
                     ui.add_space(6.0);
                     ui.add(
                         egui::Label::new(
-                            RichText::new(format!("Листов: {}. Поля и размер бумаги — в настройках принтера.", pages.len()))
+                            RichText::new(tf!("Листов: {}. Поля и размер бумаги — в настройках принтера.", "Sheets: {}. Set margins and paper size in the printer settings.", pages.len()))
                                 .size(12.0)
                                 .color(pal.text_dim),
                         )
@@ -154,23 +154,23 @@ impl App {
                 foot.set_clip_rect(footer);
                 let ui = &mut foot;
                 if pages.len() > 1 {
-                    if icon_button(ui, self.has_icons, Icon::Prev, "Предыдущий лист", page > 0, pal).clicked() {
+                    if icon_button(ui, self.has_icons, Icon::Prev, t!("Предыдущий лист", "Previous sheet"), page > 0, pal).clicked() {
                         page -= 1;
                     }
                     ui.label(RichText::new(format!("{} / {}", page + 1, pages.len())).size(13.0).color(pal.text_dim));
-                    if icon_button(ui, self.has_icons, Icon::Next, "Следующий лист", page + 1 < pages.len(), pal).clicked() {
+                    if icon_button(ui, self.has_icons, Icon::Next, t!("Следующий лист", "Next sheet"), page + 1 < pages.len(), pal).clicked() {
                         page += 1;
                     }
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let go = egui::Button::new(RichText::new("Печать…").color(Color32::WHITE))
+                    let go = egui::Button::new(RichText::new(t!("Печать…", "Print…")).color(Color32::WHITE))
                         .fill(pal.accent)
                         .min_size(vec2(110.0, 34.0))
                         .rounding(9.0);
                     if ui.add_enabled(!items.is_empty() && !self.busy, go).clicked() {
                         start = true;
                     }
-                    if ui.add(egui::Button::new("Отмена").min_size(vec2(84.0, 34.0)).rounding(9.0)).clicked() {
+                    if ui.add(egui::Button::new(t!("Отмена", "Cancel")).min_size(vec2(84.0, 34.0)).rounding(9.0)).clicked() {
                         acts.push(Action::Escape);
                     }
                 });
@@ -239,10 +239,10 @@ impl App {
             let ctx = ctx.clone();
             let title = match items.as_slice() {
                 [(p, _)] => file_name(p),
-                _ => format!("Rilux — {} снимков", items.len()),
+                _ => tf!("Rilux — {} снимков", "Rilux — {} images", items.len()),
             };
             self.busy = true;
-            self.show_toast("Выберите принтер…");
+            self.show_toast(t!("Выберите принтер…", "Choose a printer…"));
             std::thread::spawn(move || {
                 let job = crate::print::Job { items, opts, title };
                 let progress = |s: String| {
@@ -251,9 +251,9 @@ impl App {
                 };
                 let res = crate::print::print_job(&job, owner, &progress);
                 let msg = match res {
-                    Ok(true) => Some("Задание отправлено на принтер".to_string()),
+                    Ok(true) => Some(t!("Задание отправлено на принтер", "Sent to the printer").to_string()),
                     Ok(false) => None,
-                    Err(e) => Some(format!("Ошибка печати: {e}")),
+                    Err(e) => Some(tf!("Ошибка печати: {e}", "Printing failed: {e}")),
                 };
                 let _ = tx.send(Msg::PrintDone(msg));
                 ctx.request_repaint();
@@ -266,12 +266,12 @@ impl App {
             let ctx = ctx.clone();
             let stem = match items.as_slice() {
                 [(p, _)] => file_name(p),
-                _ => format!("{} снимков", items.len()),
+                _ => tf!("{} снимков", "{} images", items.len()),
             };
             let safe: String = stem.chars().map(|c| if c == '/' || c == ':' { '_' } else { c }).collect();
             let out = std::env::temp_dir().join(format!("Rilux — {safe}.pdf"));
             self.busy = true;
-            self.show_toast("Готовлю листы к печати…");
+            self.show_toast(t!("Готовлю листы к печати…", "Preparing sheets for printing…"));
             std::thread::spawn(move || {
                 let progress = |s: String| {
                     let _ = tx.send(Msg::Toast(s));
@@ -285,15 +285,15 @@ impl App {
                         let opened = std::process::Command::new("xdg-open").arg(&out).status();
                         if opened.is_ok_and(|s| s.success()) {
                             if cfg!(target_os = "macos") {
-                                "Листы открыты в «Просмотре» — нажмите ⌘P".to_string()
+                                t!("Листы открыты в «Просмотре» — нажмите ⌘P", "The sheets are open in Preview. Press ⌘P").to_string()
                             } else {
-                                "Листы открыты в просмотрщике PDF — распечатайте оттуда".to_string()
+                                t!("Листы открыты в просмотрщике PDF — распечатайте оттуда", "The sheets are open in the PDF viewer. Print them from there").to_string()
                             }
                         } else {
-                            format!("PDF сохранён: {}", out.display())
+                            tf!("PDF сохранён: {}", "PDF saved: {}", out.display())
                         }
                     }
-                    Err(e) => format!("Ошибка печати: {e}"),
+                    Err(e) => tf!("Ошибка печати: {e}", "Printing failed: {e}"),
                 };
                 let _ = tx.send(Msg::PrintDone(Some(msg)));
                 ctx.request_repaint();

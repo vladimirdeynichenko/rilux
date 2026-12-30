@@ -12,14 +12,16 @@ pub enum Fit {
 }
 
 impl Fit {
-    pub const ALL: [(Fit, &'static str); 6] = [
-        (Fit::Fit, "Вписать"),
-        (Fit::Fill, "Заполнить"),
-        (Fit::Size(100.0, 150.0), "10×15"),
-        (Fit::Size(130.0, 180.0), "13×18"),
-        (Fit::Size(148.0, 210.0), "A5"),
-        (Fit::Size(210.0, 297.0), "A4"),
-    ];
+    pub fn all() -> [(Fit, &'static str); 6] {
+        [
+            (Fit::Fit, t!("Вписать", "Fit")),
+            (Fit::Fill, t!("Заполнить", "Fill")),
+            (Fit::Size(100.0, 150.0), "10×15"),
+            (Fit::Size(130.0, 180.0), "13×18"),
+            (Fit::Size(148.0, 210.0), "A5"),
+            (Fit::Size(210.0, 297.0), "A4"),
+        ]
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]

@@ -367,7 +367,7 @@ fn section(ui: &mut Ui, pal: &Palette, title: &str) {
 fn exif_date(v: &str) -> String {
     for fmt in ["%Y-%m-%d %H:%M:%S", "%Y:%m:%d %H:%M:%S"] {
         if let Ok(d) = chrono::NaiveDateTime::parse_from_str(v, fmt) {
-            return d.format("%d.%m.%Y, %H:%M:%S").to_string();
+            return d.format(t!("%d.%m.%Y, %H:%M:%S", "%Y-%m-%d, %H:%M:%S")).to_string();
         }
     }
     v.to_string()
@@ -456,14 +456,14 @@ impl App {
                 human_size(e.file_size),
                 e.format
             ),
-            Err(_) => "ошибка".into(),
+            Err(_) => t!("ошибка", "error").into(),
         };
         let counter = (self.files.len() > 1).then(|| format!("{} / {}", self.index + 1, self.files.len()));
         let max_w = (self.area.width() - 40.0).max(200.0);
         let badge = if let Some(s) = &self.slideshow {
-            Some(if s.paused { "⏸ пауза" } else { "▶ слайд-шоу" })
+            Some(if s.paused { t!("⏸ пауза", "⏸ paused") } else { t!("▶ слайд-шоу", "▶ slideshow") })
         } else if self.compare.is_some() {
-            Some("сравнение")
+            Some(t!("сравнение", "compare"))
         } else {
             None
         };
@@ -516,12 +516,12 @@ impl App {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing = vec2(2.0, 0.0);
                         let acts = &mut acts;
-                        tool(ui, icons, pal, acts, Icon::Open, "Открыть  (Ctrl+O)", true, Action::Open);
+                        tool(ui, icons, pal, acts, Icon::Open, t!("Открыть  (Ctrl+O)", "Open  (Ctrl+O)"), true, Action::Open);
                         separator(ui, pal);
-                        tool(ui, icons, pal, acts, Icon::Prev, "Предыдущее  (←)", multi, Action::Prev);
-                        tool(ui, icons, pal, acts, Icon::Next, "Следующее  (→)", multi, Action::Next);
+                        tool(ui, icons, pal, acts, Icon::Prev, t!("Предыдущее  (←)", "Previous  (←)"), multi, Action::Prev);
+                        tool(ui, icons, pal, acts, Icon::Next, t!("Следующее  (→)", "Next  (→)"), multi, Action::Next);
                         separator(ui, pal);
-                        if !compact { tool(ui, icons, pal, acts, Icon::ZoomOut, "Уменьшить  (−)", has, Action::ZoomOut); }
+                        if !compact { tool(ui, icons, pal, acts, Icon::ZoomOut, t!("Уменьшить  (−)", "Zoom out  (−)"), has, Action::ZoomOut); }
                         let (r, resp) = ui.allocate_exact_size(vec2(58.0, 36.0), Sense::click());
                         let h = ui.ctx().animate_bool_with_time(resp.id.with("h"), resp.hovered() && has, 0.12);
                         if h > 0.0 {
@@ -529,38 +529,38 @@ impl App {
                         }
                         let col = if has { pal.text } else { pal.text_dim.gamma_multiply(0.5) };
                         ui.painter().text(r.center(), Align2::CENTER_CENTER, if has { &zoom_text } else { "—" }, FontId::proportional(13.5), col);
-                        if has && resp.on_hover_text("Вписать / 100%  (двойной клик)").clicked() {
+                        if has && resp.on_hover_text(t!("Вписать / 100%  (двойной клик)", "Fit / 100%  (double-click)")).clicked() {
                             acts.push(if self.fit { Action::Actual } else { Action::Fit });
                         }
-                        if !compact { tool(ui, icons, pal, acts, Icon::ZoomIn, "Увеличить  (+)", has, Action::ZoomIn); }
-                        if !compact { tool(ui, icons, pal, acts, Icon::Fit, "Вписать в окно  (0)", has, Action::Fit); }
+                        if !compact { tool(ui, icons, pal, acts, Icon::ZoomIn, t!("Увеличить  (+)", "Zoom in  (+)"), has, Action::ZoomIn); }
+                        if !compact { tool(ui, icons, pal, acts, Icon::Fit, t!("Вписать в окно  (0)", "Fit to window  (0)"), has, Action::Fit); }
                         if !tiny { separator(ui, pal); }
-                        if !compact { tool(ui, icons, pal, acts, Icon::RotCcw, "Повернуть влево  (Shift+R)", has, Action::RotCcw); }
-                        tool(ui, icons, pal, acts, Icon::RotCw, "Повернуть вправо  (R)", has, Action::RotCw);
+                        if !compact { tool(ui, icons, pal, acts, Icon::RotCcw, t!("Повернуть влево  (Shift+R)", "Rotate left  (Shift+R)"), has, Action::RotCcw); }
+                        tool(ui, icons, pal, acts, Icon::RotCw, t!("Повернуть вправо  (R)", "Rotate right  (R)"), has, Action::RotCw);
                         if roomy {
-                            tool(ui, icons, pal, acts, Icon::Crop, "Обрезать  (X)", has && !self.busy, Action::Crop);
+                            tool(ui, icons, pal, acts, Icon::Crop, t!("Обрезать  (X)", "Crop  (X)"), has && !self.busy, Action::Crop);
                             let star = if marked { Icon::StarFill } else { Icon::Star };
-                            if icon_button_on(ui, icons, star, "Отметить для отбора  (M)", has, marked, pal).clicked() {
+                            if icon_button_on(ui, icons, star, t!("Отметить для отбора  (M)", "Mark  (M)"), has, marked, pal).clicked() {
                                 acts.push(Action::Mark);
                             }
                         }
                         separator(ui, pal);
-                        if icon_button_on(ui, icons, Icon::Strip, "Лента миниатюр  (S)", multi, self.show_strip, pal).clicked() {
+                        if icon_button_on(ui, icons, Icon::Strip, t!("Лента миниатюр  (S)", "Thumbnails  (S)"), multi, self.show_strip, pal).clicked() {
                             acts.push(Action::Strip);
                         }
-                        if icon_button_on(ui, icons, Icon::Info, "Сведения  (I)", true, self.show_info, pal).clicked() {
+                        if icon_button_on(ui, icons, Icon::Info, t!("Сведения  (I)", "Details  (I)"), true, self.show_info, pal).clicked() {
                             acts.push(Action::Info);
                         }
-                        tool(ui, icons, pal, acts, Icon::Delete, "В корзину  (Del)", self.current.is_some(), Action::Delete);
-                        tool(ui, icons, pal, acts, Icon::Print, "Печать  (Ctrl+P)", has && !self.busy, Action::Print);
+                        tool(ui, icons, pal, acts, Icon::Delete, t!("В корзину  (Del)", "Move to trash  (Del)"), self.current.is_some(), Action::Delete);
+                        tool(ui, icons, pal, acts, Icon::Print, t!("Печать  (Ctrl+P)", "Print  (Ctrl+P)"), has && !self.busy, Action::Print);
                         let (fi, ft) = if self.fullscreen {
-                            (Icon::Window, "Выйти из полноэкранного  (Esc)")
+                            (Icon::Window, t!("Выйти из полноэкранного  (Esc)", "Exit full screen  (Esc)"))
                         } else {
-                            (Icon::Full, "Полноэкранный режим  (F11)")
+                            (Icon::Full, t!("Полноэкранный режим  (F11)", "Full screen  (F11)"))
                         };
                         if !compact { tool(ui, icons, pal, acts, fi, ft, true, Action::Fullscreen); }
                         let more_id = Id::new("more_popup");
-                        let more = icon_button(ui, icons, Icon::More, "Ещё", true, pal);
+                        let more = icon_button(ui, icons, Icon::More, t!("Ещё", "More"), true, pal);
                         if more.clicked() {
                             ui.memory_mut(|m| m.toggle_popup(more_id));
                         }
@@ -570,7 +570,11 @@ impl App {
                             &more,
                             egui::AboveOrBelow::Above,
                             egui::PopupCloseBehavior::CloseOnClickOutside,
-                            |ui| self.more_menu(ui, pal, acts),
+                            |ui| {
+                                // В маленьком окне меню целиком не помещается — тогда прокручивается.
+                                let room = (more.rect.top() - ui.ctx().screen_rect().top() - 28.0).max(160.0);
+                                egui::ScrollArea::vertical().min_scrolled_height(room).max_height(room).show(ui, |ui| self.more_menu(ui, pal, acts));
+                            },
                         );
                     });
                 });
@@ -586,7 +590,7 @@ impl App {
         ui.with_layout(Layout::top_down_justified(Align::LEFT), |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             if self.opacity_supported() {
-                ui.label(RichText::new("Прозрачность окна").size(12.0).color(pal.text_dim));
+                ui.label(RichText::new(t!("Прозрачность окна", "Window opacity")).size(12.0).color(pal.text_dim));
                 ui.horizontal(|ui| {
                     ui.spacing_mut().slider_width = 200.0;
                     ui.add(
@@ -597,86 +601,96 @@ impl App {
                 });
                 ui.separator();
             }
-            let ss = if self.slideshow.is_some() { "Остановить слайд-шоу" } else { "Слайд-шоу" };
+            let ss = if self.slideshow.is_some() { t!("Остановить слайд-шоу", "Stop slideshow") } else { t!("Слайд-шоу", "Slideshow") };
             if menu_item(ui, ss, "F5", multi) {
                 acts.push(Action::Slideshow);
             }
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Интервал, с:").size(12.5).color(pal.text_dim));
+                ui.label(RichText::new(t!("Интервал, с:", "Interval, s:")).size(12.5).color(pal.text_dim));
                 for v in SLIDE_INTERVALS {
                     if ui.selectable_label((self.slide_interval - v).abs() < 0.01, format!("{v:.0}")).clicked() {
                         self.slide_interval = v;
                     }
                 }
             });
-            let cmp = if self.compare.is_some() { "Выйти из сравнения" } else { "Сравнить со следующим" };
+            let cmp = if self.compare.is_some() { t!("Выйти из сравнения", "Exit compare") } else { t!("Сравнить со следующим", "Compare with next") };
             if menu_item(ui, cmp, "C", has && multi) {
                 acts.push(Action::Compare);
             }
             ui.separator();
-            if menu_item(ui, "Обрезать", "X", has && !self.busy) {
+            if menu_item(ui, t!("Обрезать", "Crop"), "X", has && !self.busy) {
                 acts.push(Action::Crop);
             }
-            if menu_item(ui, "Сохранить как…", "Ctrl+Shift+S", has && !self.busy) {
+            if menu_item(ui, t!("Сохранить как…", "Save as…"), "Ctrl+Shift+S", has && !self.busy) {
                 acts.push(Action::SaveAs);
             }
-            if menu_item(ui, "Отразить по горизонтали", "H", has) {
+            if menu_item(ui, t!("Отразить по горизонтали", "Flip horizontally"), "H", has) {
                 acts.push(Action::FlipH);
             }
-            if menu_item(ui, "Отразить по вертикали", "V", has) {
+            if menu_item(ui, t!("Отразить по вертикали", "Flip vertically"), "V", has) {
                 acts.push(Action::FlipV);
             }
-            if menu_item(ui, "Сохранить поворот в файл", "Ctrl+S", has && !self.xf.is_identity()) {
+            if menu_item(ui, t!("Сохранить поворот в файл", "Save rotation to the file"), "Ctrl+S", has && !self.xf.is_identity()) {
                 acts.push(Action::Save);
             }
-            if menu_item(ui, "Копировать изображение", "Ctrl+C", has) {
+            if menu_item(ui, t!("Копировать изображение", "Copy image"), "Ctrl+C", has) {
                 acts.push(Action::CopyImage);
             }
-            if menu_item(ui, "Реальный размер", "1", has) {
+            if menu_item(ui, t!("Реальный размер", "Actual size"), "1", has) {
                 acts.push(Action::Actual);
             }
             ui.separator();
-            ui.label(RichText::new("Сортировка").size(12.0).color(pal.text_dim));
+            ui.label(RichText::new(t!("Сортировка", "Sort by")).size(12.0).color(pal.text_dim));
             ui.horizontal(|ui| {
-                for (key, name) in [(SortKey::Name, "Имя"), (SortKey::Modified, "Дата"), (SortKey::Size, "Размер")] {
+                for (key, name) in [(SortKey::Name, t!("Имя", "Name")), (SortKey::Modified, t!("Дата", "Date")), (SortKey::Size, t!("Размер", "Size"))] {
                     if ui.selectable_label(self.sort == key, name).clicked() && self.sort != key {
                         acts.push(Action::Sort(key));
                     }
                 }
                 let mut rev = self.sort_rev;
-                if ui.checkbox(&mut rev, "по убыванию").changed() {
+                if ui.checkbox(&mut rev, t!("по убыванию", "descending")).changed() {
                     acts.push(Action::SortReverse);
                 }
             });
             ui.separator();
             let mut checker = self.checker;
-            if ui.checkbox(&mut checker, "Шахматный фон под прозрачностью  (B)").changed() {
+            if ui.checkbox(&mut checker, t!("Шахматный фон под прозрачностью  (B)", "Checkerboard behind transparency  (B)")).changed() {
                 acts.push(Action::Checker);
             }
             let mut pixel = self.pixel;
-            if ui.checkbox(&mut pixel, "Пиксельный режим и сетка  (P)").changed() {
+            if ui.checkbox(&mut pixel, t!("Пиксельный режим и сетка  (P)", "Pixel mode with a grid  (P)")).changed() {
                 acts.push(Action::Pixel);
             }
             let mut dark = self.dark;
-            if ui.checkbox(&mut dark, "Тёмная тема  (T)").changed() {
+            if ui.checkbox(&mut dark, t!("Тёмная тема  (T)", "Dark theme  (T)")).changed() {
                 acts.push(Action::Theme);
             }
-            ui.checkbox(&mut self.confirm_delete, "Спрашивать перед удалением");
+            ui.checkbox(&mut self.confirm_delete, t!("Спрашивать перед удалением", "Ask before deleting"));
             #[cfg(not(target_os = "macos"))]
             {
                 let mut single = self.single_window;
-                if ui.checkbox(&mut single, "Открывать файлы в одном окне").changed() {
+                if ui.checkbox(&mut single, t!("Открывать файлы в одном окне", "Open files in one window")).changed() {
                     self.set_single_window(single);
                 }
             }
             ui.separator();
-            ui.checkbox(&mut self.updates, "Раз в день проверять обновления")
-                .on_hover_text("Rilux спрашивает у GitHub номер последней версии и ничего о вас не отправляет");
-            let news = self.update_news.as_ref().map(|v| format!("Обновить до {v}…"));
-            if menu_item(ui, news.as_deref().unwrap_or("Проверить обновления…"), crate::update::NOW, true) {
+            ui.checkbox(&mut self.updates, t!("Раз в день проверять обновления", "Check for updates once a day"))
+                .on_hover_text(t!("Rilux спрашивает у GitHub номер последней версии и ничего о вас не отправляет", "Rilux asks GitHub for the latest version number and sends nothing about you"));
+            let news = self.update_news.as_ref().map(|v| tf!("Обновить до {v}…", "Update to {v}…"));
+            if menu_item(ui, news.as_deref().unwrap_or(t!("Проверить обновления…", "Check for updates…")), crate::update::NOW, true) {
                 ui.memory_mut(|m| m.close_popup());
                 acts.push(Action::Update);
             }
+            ui.separator();
+            ui.label(RichText::new("Язык · Language").size(12.0).color(pal.text_dim));
+            ui.horizontal(|ui| {
+                for (key, name) in [("", t!("Как в системе", "Same as system")), ("ru", "Русский"), ("en", "English")] {
+                    if ui.selectable_label(self.lang == key, name).clicked() {
+                        self.lang = key.into();
+                        crate::i18n::set(key);
+                    }
+                }
+            });
         });
     }
 
@@ -692,41 +706,41 @@ impl App {
                 ui.close_menu();
             }
         };
-        item(ui, "Открыть…", "Ctrl+O", true, Action::Open);
-        item(ui, "Печать…", "Ctrl+P", has, Action::Print);
-        item(ui, "Копировать изображение", "Ctrl+C", has, Action::CopyImage);
-        item(ui, "Сохранить как…", "Ctrl+Shift+S", has && !self.busy, Action::SaveAs);
-        item(ui, if self.is_marked() { "Снять отметку" } else { "Отметить" }, "M", cur, Action::Mark);
-        ui.menu_button("Файл", |ui| {
+        item(ui, t!("Открыть…", "Open…"), "Ctrl+O", true, Action::Open);
+        item(ui, t!("Печать…", "Print…"), "Ctrl+P", has, Action::Print);
+        item(ui, t!("Копировать изображение", "Copy image"), "Ctrl+C", has, Action::CopyImage);
+        item(ui, t!("Сохранить как…", "Save as…"), "Ctrl+Shift+S", has && !self.busy, Action::SaveAs);
+        item(ui, if self.is_marked() { t!("Снять отметку", "Unmark") } else { t!("Отметить", "Mark") }, "M", cur, Action::Mark);
+        ui.menu_button(t!("Файл", "File"), |ui| {
             ui.set_min_width(250.0);
             let en = cur && !self.busy;
-            item(ui, "Переименовать…", "F2", en, Action::Rename);
-            item(ui, "Переместить в папку", "F6", en, Action::MoveTo);
-            item(ui, "Переместить в другую папку…", "Shift+F6", en, Action::MoveToOther);
-            item(ui, "Скопировать в папку", "F7", en, Action::CopyTo);
-            item(ui, "Скопировать в другую папку…", "Shift+F7", en, Action::CopyToOther);
+            item(ui, t!("Переименовать…", "Rename…"), "F2", en, Action::Rename);
+            item(ui, t!("Переместить в папку", "Move to folder"), "F6", en, Action::MoveTo);
+            item(ui, t!("Переместить в другую папку…", "Move to another folder…"), "Shift+F6", en, Action::MoveToOther);
+            item(ui, t!("Скопировать в папку", "Copy to folder"), "F7", en, Action::CopyTo);
+            item(ui, t!("Скопировать в другую папку…", "Copy to another folder…"), "Shift+F7", en, Action::CopyToOther);
         });
-        item(ui, "В корзину", "Del", cur, Action::Delete);
+        item(ui, t!("В корзину", "Move to trash"), "Del", cur, Action::Delete);
         ui.separator();
-        item(ui, "Обрезать", "X", has && !self.busy, Action::Crop);
-        item(ui, "Повернуть вправо", "R", has, Action::RotCw);
-        item(ui, "Повернуть влево", "Shift+R", has, Action::RotCcw);
-        item(ui, "Отразить по горизонтали", "H", has, Action::FlipH);
-        item(ui, "Отразить по вертикали", "V", has, Action::FlipV);
-        item(ui, "Сохранить поворот в файл", "Ctrl+S", has && !self.xf.is_identity(), Action::Save);
+        item(ui, t!("Обрезать", "Crop"), "X", has && !self.busy, Action::Crop);
+        item(ui, t!("Повернуть вправо", "Rotate right"), "R", has, Action::RotCw);
+        item(ui, t!("Повернуть влево", "Rotate left"), "Shift+R", has, Action::RotCcw);
+        item(ui, t!("Отразить по горизонтали", "Flip horizontally"), "H", has, Action::FlipH);
+        item(ui, t!("Отразить по вертикали", "Flip vertically"), "V", has, Action::FlipV);
+        item(ui, t!("Сохранить поворот в файл", "Save rotation to the file"), "Ctrl+S", has && !self.xf.is_identity(), Action::Save);
         ui.separator();
-        item(ui, "Вписать в окно", "0", has, Action::Fit);
-        item(ui, "Реальный размер", "1", has, Action::Actual);
-        item(ui, "Сведения", "I", true, Action::Info);
-        item(ui, "Сравнить со следующим", "C", has && multi, Action::Compare);
-        item(ui, "Слайд-шоу", "F5", multi, Action::Slideshow);
+        item(ui, t!("Вписать в окно", "Fit to window"), "0", has, Action::Fit);
+        item(ui, t!("Реальный размер", "Actual size"), "1", has, Action::Actual);
+        item(ui, t!("Сведения", "Details"), "I", true, Action::Info);
+        item(ui, t!("Сравнить со следующим", "Compare with next"), "C", has && multi, Action::Compare);
+        item(ui, t!("Слайд-шоу", "Slideshow"), "F5", multi, Action::Slideshow);
         ui.separator();
-        item(ui, crate::theme::REVEAL, "", cur, Action::Reveal);
-        item(ui, "Копировать путь", "Ctrl+Shift+C", cur, Action::CopyPath);
+        item(ui, crate::theme::reveal(), "", cur, Action::Reveal);
+        item(ui, t!("Копировать путь", "Copy path"), "Ctrl+Shift+C", cur, Action::CopyPath);
         ui.separator();
-        let theme = if self.dark { "Светлая тема" } else { "Тёмная тема" };
+        let theme = if self.dark { t!("Светлая тема", "Light theme") } else { t!("Тёмная тема", "Dark theme") };
         item(ui, theme, "T", true, Action::Theme);
-        let fs = if self.fullscreen { "Выйти из полноэкранного" } else { "Полноэкранный режим" };
+        let fs = if self.fullscreen { t!("Выйти из полноэкранного", "Exit full screen") } else { t!("Полноэкранный режим", "Full screen") };
         item(ui, fs, "F11", true, Action::Fullscreen);
         self.actions.extend(acts);
     }
@@ -888,9 +902,9 @@ impl App {
         let name = file_name(&d.path);
         let more = self.pending_deletes.len() - 1;
         let text = if more > 0 {
-            format!("«{name}» и ещё {more} — в корзину через {left:.0} с")
+            tf!("«{name}» и ещё {more} — в корзину через {left:.0} с", "“{name}” and {more} more go to the trash in {left:.0} s")
         } else {
-            format!("«{name}» — в корзину через {left:.0} с")
+            tf!("«{name}» — в корзину через {left:.0} с", "“{name}” goes to the trash in {left:.0} s")
         };
         let pos = pos2(self.area.center().x, self.stack_bottom());
         let mut undo = false;
@@ -903,7 +917,7 @@ impl App {
                     ui.spacing_mut().interact_size.y = 36.0;
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(text).size(13.5).color(pal.text));
-                        if icon_button_on(ui, self.has_icons, Icon::Undo, "Отменить  (Ctrl+Z)", true, true, pal).clicked() {
+                        if icon_button_on(ui, self.has_icons, Icon::Undo, t!("Отменить  (Ctrl+Z)", "Undo  (Ctrl+Z)"), true, true, pal).clicked() {
                             undo = true;
                         }
                     });
@@ -984,9 +998,9 @@ impl App {
                 let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r.shrink2(vec2(18.0, 14.0))).layout(Layout::top_down(Align::LEFT)));
                 let ui = &mut child;
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Сведения").size(17.0).color(pal.text));
+                    ui.label(RichText::new(t!("Сведения", "Details")).size(17.0).color(pal.text));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if icon_button(ui, self.has_icons, Icon::Close, "Закрыть  (I)", true, pal).clicked() {
+                        if icon_button(ui, self.has_icons, Icon::Close, t!("Закрыть  (I)", "Close  (I)"), true, pal).clicked() {
                             acts.push(Action::Info);
                         }
                     });
@@ -1002,7 +1016,7 @@ impl App {
 
     fn info_contents(&mut self, ui: &mut Ui, pal: &Palette, acts: &mut Vec<Action>) {
         let Some(cur) = &self.current else {
-            ui.label(RichText::new("Нет открытого изображения").color(pal.text_dim));
+            ui.label(RichText::new(t!("Нет открытого изображения", "No image open")).color(pal.text_dim));
             return;
         };
         let path = cur.path.clone();
@@ -1019,7 +1033,7 @@ impl App {
             egui::Grid::new(id).num_columns(2).spacing(vec2(12.0, 5.0)).min_col_width(84.0).show(ui, |ui| f(ui));
         };
         let Ok(e) = &cur.content else {
-            section(ui, pal, "ОШИБКА");
+            section(ui, pal, t!("ОШИБКА", "ERROR"));
             if let Err(msg) = &cur.content {
                 ui.add(egui::Label::new(RichText::new(msg).color(pal.text)).wrap());
             }
@@ -1027,50 +1041,55 @@ impl App {
         };
         let e = e.clone();
 
-        section(ui, pal, "ФАЙЛ");
+        section(ui, pal, t!("ФАЙЛ", "FILE"));
         grid(ui, "info_file", &mut |ui| {
             let (w, h) = (e.orig.x as u32, e.orig.y as u32);
-            row(ui, "Формат", e.format.clone());
-            row(ui, "Размеры", format!("{w} × {h}  ({:.1} Мп)", w as f64 * h as f64 / 1e6));
-            row(ui, "Объём", format!("{}  ({} байт)", human_size(e.file_size), group_digits(e.file_size)));
+            row(ui, t!("Формат", "Format"), e.format.clone());
+            row(ui, t!("Размеры", "Dimensions"), tf!("{w} × {h}  ({:.1} Мп)", "{w} × {h}  ({:.1} MP)", w as f64 * h as f64 / 1e6));
+            row(ui, t!("Объём", "File size"), tf!("{}  ({} байт)", "{}  ({} bytes)", human_size(e.file_size), group_digits(e.file_size)));
             if let Some(m) = e.modified {
                 let d = chrono::DateTime::<chrono::Local>::from(m);
-                row(ui, "Изменён", d.format("%d.%m.%Y, %H:%M").to_string());
+                row(ui, t!("Изменён", "Modified"), d.format(t!("%d.%m.%Y, %H:%M", "%Y-%m-%d, %H:%M")).to_string());
             }
-            row(ui, "Прозрачность", if e.has_alpha { "есть" } else { "нет" }.into());
+            row(ui, t!("Прозрачность", "Transparency"), if e.has_alpha { t!("есть", "yes") } else { t!("нет", "no") }.into());
             if e.frames.len() > 1 {
-                row(ui, "Анимация", format!("{} кадров, {:.1} с", e.frames.len(), e.total));
+                row(ui, t!("Анимация", "Animation"), tf!("{} кадров, {:.1} с", "{} frames, {:.1} s", e.frames.len(), e.total));
             }
         });
 
         if !e.meta.fields.is_empty() {
-            section(ui, pal, "СЪЁМКА");
+            section(ui, pal, t!("СЪЁМКА", "EXIF"));
             grid(ui, "info_exif", &mut |ui| {
                 for (k, v) in &e.meta.fields {
-                    let v = if *k == "Дата съёмки" { exif_date(v) } else { v.clone() };
-                    row(ui, k, v);
+                    let v = match *k {
+                        "Taken" => exif_date(v),
+                        "Exposure" if !crate::i18n::en() => v.replace(" s", " с"),
+                        "Focal length" if !crate::i18n::en() => v.replace(" mm", " мм"),
+                        _ => v.clone(),
+                    };
+                    row(ui, crate::meta::label(k), v);
                 }
                 if let Some((lat, lon)) = e.meta.gps {
-                    row(ui, "Координаты", format!("{lat:.5}, {lon:.5}"));
+                    row(ui, t!("Координаты", "Coordinates"), format!("{lat:.5}, {lon:.5}"));
                 }
             });
             if let Some((lat, lon)) = e.meta.gps {
                 ui.add_space(4.0);
-                if ui.link(RichText::new("Открыть на карте ↗").color(pal.accent)).clicked() {
+                if ui.link(RichText::new(t!("Открыть на карте ↗", "Open on the map ↗")).color(pal.accent)).clicked() {
                     open_url(&format!("https://www.openstreetmap.org/?mlat={lat:.6}&mlon={lon:.6}#map=16/{lat:.6}/{lon:.6}"));
                 }
             }
         }
 
-        section(ui, pal, "ГИСТОГРАММА");
+        section(ui, pal, t!("ГИСТОГРАММА", "HISTOGRAM"));
         histogram(ui, pal, &e.hist);
 
         ui.add_space(14.0);
         ui.horizontal_wrapped(|ui| {
-            if ui.button(crate::theme::REVEAL).clicked() {
+            if ui.button(crate::theme::reveal()).clicked() {
                 acts.push(Action::Reveal);
             }
-            if ui.button("Копировать путь").clicked() {
+            if ui.button(t!("Копировать путь", "Copy path")).clicked() {
                 acts.push(Action::CopyPath);
             }
         });
@@ -1114,8 +1133,8 @@ impl App {
     fn confirm_dialog(&mut self, ctx: &egui::Context, pal: &Palette, a: f32) {
         let Some(files) = self.confirm.clone() else { return };
         let what = match files.as_slice() {
-            [f] => format!("«{}»", file_name(f)),
-            _ => format!("Отмеченных снимков: {}", files.len()),
+            [f] => tf!("«{}»", "“{}”", file_name(f)),
+            _ => tf!("Отмеченных снимков: {}", "{} marked images", files.len()),
         };
         let mut acts = Vec::new();
         egui::Area::new(Id::new("confirm"))
@@ -1126,12 +1145,12 @@ impl App {
                 ui.set_opacity(a);
                 pill(pal).inner_margin(Margin::same(22.0)).rounding(16.0).show(ui, |ui| {
                     ui.set_width(380.0);
-                    ui.label(RichText::new("Переместить в корзину?").size(18.0).color(pal.text));
+                    ui.label(RichText::new(t!("Переместить в корзину?", "Move to the trash?")).size(18.0).color(pal.text));
                     ui.add_space(6.0);
                     ui.add(
                         egui::Label::new(
-                            RichText::new(keys(&format!(
-                                "{what}\nОтменить можно в течение {UNDO_WINDOW:.0} с (Ctrl+Z), а потом — из корзины."
+                            RichText::new(keys(&tf!(
+                                "{what}\nОтменить можно в течение {UNDO_WINDOW:.0} с (Ctrl+Z), а потом — из корзины.", "{what}\nYou can undo this for {UNDO_WINDOW:.0} s (Ctrl+Z), and later restore it from the trash."
                             )))
                             .size(13.5)
                             .color(pal.text_dim),
@@ -1139,17 +1158,17 @@ impl App {
                         .wrap(),
                     );
                     ui.add_space(10.0);
-                    ui.checkbox(&mut self.dont_ask, "Больше не спрашивать");
+                    ui.checkbox(&mut self.dont_ask, t!("Больше не спрашивать", "Don't ask again"));
                     ui.add_space(12.0);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let del = egui::Button::new(RichText::new("В корзину").color(Color32::WHITE))
+                        let del = egui::Button::new(RichText::new(t!("В корзину", "Move to trash")).color(Color32::WHITE))
                             .fill(pal.accent)
                             .min_size(vec2(110.0, 32.0))
                             .rounding(9.0);
                         if ui.add(del).clicked() {
                             acts.push(Action::ConfirmDelete);
                         }
-                        if ui.add(egui::Button::new("Отмена").min_size(vec2(90.0, 32.0)).rounding(9.0)).clicked() {
+                        if ui.add(egui::Button::new(t!("Отмена", "Cancel")).min_size(vec2(90.0, 32.0)).rounding(9.0)).clicked() {
                             acts.push(Action::Escape);
                         }
                     });

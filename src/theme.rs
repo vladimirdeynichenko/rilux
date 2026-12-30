@@ -123,13 +123,15 @@ pub fn set_dark(ctx: &egui::Context, dark: bool) {
 }
 
 /// Подпись пункта «Показать в …» для текущей ОС.
-pub const REVEAL: &str = if cfg!(target_os = "macos") {
-    "Показать в Finder"
-} else if cfg!(windows) {
-    "Показать в проводнике"
-} else {
-    "Показать в папке"
-};
+pub fn reveal() -> &'static str {
+    if cfg!(target_os = "macos") {
+        t!("Показать в Finder", "Show in Finder")
+    } else if cfg!(windows) {
+        t!("Показать в проводнике", "Show in Explorer")
+    } else {
+        t!("Показать в папке", "Show in folder")
+    }
+}
 
 /// Сочетания клавиш в подписях: в macOS — ⌘ и ⇧ вместо Ctrl и Shift.
 pub fn keys(s: &str) -> String {

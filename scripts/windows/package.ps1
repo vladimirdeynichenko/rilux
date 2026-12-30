@@ -33,6 +33,19 @@ Rilux $version — просмотрщик изображений для Windows 
 
 Если Windows покажет «Система Windows защитила ваш компьютер» —
 нажмите «Подробнее» -> «Выполнить в любом случае» (программа не подписана).
+
+--------------------------------------------------------------------------------
+
+Rilux $version — image viewer for Windows 10/11
+
+To install, extract the archive and run install.cmd (no administrator rights needed).
+"Settings -> Default apps -> Rilux" will open: click "Set default".
+
+To uninstall, open "Settings -> Apps -> Installed apps -> Rilux"
+or run uninstall.cmd from this folder.
+
+If Windows shows "Windows protected your PC",
+click "More info" -> "Run anyway" (the app is not signed).
 "@
 [IO.File]::WriteAllText((Join-Path $stage 'README.txt'), $readme, (New-Object Text.UTF8Encoding $true))
 

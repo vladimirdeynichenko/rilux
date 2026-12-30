@@ -51,12 +51,12 @@ pub fn print_job(job: &Job, owner: isize, progress: &dyn Fn(String)) -> Result<b
         if !ok {
             free(&pd);
             let err = CommDlgExtendedError();
-            return if err.0 == 0 { Ok(false) } else { Err(format!("ошибка диалога печати (код {:#x})", err.0)) };
+            return if err.0 == 0 { Ok(false) } else { Err(tf!("ошибка диалога печати (код {:#x})", "print dialog error (code {:#x})", err.0)) };
         }
         free(&pd);
         let hdc = pd.hDC;
         if hdc.is_invalid() {
-            return Err("принтер не вернул контекст устройства".into());
+            return Err(t!("принтер не вернул контекст устройства", "the printer did not return a device context").into());
         }
         let result = print_to_dc(hdc, job, progress);
         let _ = DeleteDC(hdc);
@@ -82,7 +82,7 @@ unsafe fn print_to_dc(hdc: HDC, job: &Job, progress: &dyn Fn(String)) -> Result<
         ..Default::default()
     };
     if StartDocW(hdc, &di) <= 0 {
-        return Err("не удалось начать задание печати".into());
+        return Err(t!("не удалось начать задание печати", "couldn't start the print job").into());
     }
 
     let (pw_px, ph_px) = (GetDeviceCaps(hdc, HORZRES), GetDeviceCaps(hdc, VERTRES));
@@ -97,10 +97,10 @@ unsafe fn print_to_dc(hdc: HDC, job: &Job, progress: &dyn Fn(String)) -> Result<
     let mut cached: Option<(usize, RgbaImage)> = None;
 
     for (pi, page) in pages.iter().enumerate() {
-        progress(format!("Печать: лист {} из {total}…", pi + 1));
+        progress(tf!("Печать: лист {} из {total}…", "Printing sheet {} of {total}…", pi + 1));
         if StartPage(hdc) <= 0 {
             AbortDoc(hdc);
-            return Err("не удалось начать страницу".into());
+            return Err(t!("не удалось начать страницу", "couldn't start the page").into());
         }
         for &(img_i, cell_i) in page {
             if cached.as_ref().map(|c| c.0) != Some(img_i) {
@@ -126,7 +126,7 @@ unsafe fn print_to_dc(hdc: HDC, job: &Job, progress: &dyn Fn(String)) -> Result<
             let part = layout::prepare(img, &p, dst[2] as u32, dst[3] as u32);
             if !blit(hdc, &part, dst) {
                 AbortDoc(hdc);
-                return Err("драйвер принтера не принял изображение".into());
+                return Err(t!("драйвер принтера не принял изображение", "the printer driver rejected the image").into());
             }
         }
         EndPage(hdc);

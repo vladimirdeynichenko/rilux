@@ -14,7 +14,6 @@ use crate::loader;
 /// Качество JPEG при перезаписи, если исходное определить не удалось.
 const OVERWRITE_QUALITY: u8 = 92;
 const WEBP_MAX_SIDE: u32 = 16383;
-const WEBP_TOO_BIG: &str = "WebP не бывает больше 16383 точек по стороне";
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Format {
@@ -25,12 +24,14 @@ pub enum Format {
 }
 
 impl Format {
-    pub const ALL: [(Format, &'static str); 4] = [
-        (Format::Jpeg, "JPEG"),
-        (Format::Png, "PNG"),
-        (Format::Webp, "WebP"),
-        (Format::WebpLossless, "WebP без потерь"),
-    ];
+    pub fn all() -> [(Format, &'static str); 4] {
+        [
+            (Format::Jpeg, "JPEG"),
+            (Format::Png, "PNG"),
+            (Format::Webp, "WebP"),
+            (Format::WebpLossless, t!("WebP без потерь", "Lossless WebP")),
+        ]
+    }
 
     pub fn ext(self) -> &'static str {
         match self {
@@ -46,7 +47,7 @@ impl Format {
     }
 
     pub fn parse(s: &str) -> Option<Format> {
-        Self::ALL.iter().map(|f| f.0).find(|f| f.key() == s)
+        Self::all().iter().map(|f| f.0).find(|f| f.key() == s)
     }
 
     /// Есть ли у формата настройка качества.
@@ -134,7 +135,7 @@ pub fn load(path: &Path, xf: Xf, crop: Option<[u32; 4]>) -> Result<Source, Strin
     if let Some([x, y, w, h]) = crop {
         let (iw, ih) = (img.width(), img.height());
         if x + w > iw || y + h > ih || w == 0 || h == 0 {
-            return Err("файл изменился, обрежьте его ещё раз".into());
+            return Err(t!("файл изменился, обрежьте его ещё раз", "the file has changed, crop it again").into());
         }
         img = img.crop_imm(x, y, w, h);
     }
@@ -253,7 +254,7 @@ fn encode_jpeg(src: &Source, img: &DynamicImage, quality: u8, keep_meta: bool) -
     use jpeg_encoder::{ChromaSubsamplingMethod, ColorType, Encoder, SamplingFactor};
     let (w, h) = (img.width(), img.height());
     let (Ok(jw), Ok(jh)) = (u16::try_from(w), u16::try_from(h)) else {
-        return Err("JPEG не бывает больше 65535 точек по стороне".into());
+        return Err(t!("JPEG не бывает больше 65535 точек по стороне", "JPEG is limited to 65535 pixels per side").into());
     };
     let img = flatten(img);
     let mut out = Vec::new();
@@ -291,10 +292,10 @@ fn optimize_png(png: Vec<u8>, pixels: u64) -> Vec<u8> {
 fn encode_webp(src: &Source, img: DynamicImage, quality: Option<u8>, keep_meta: bool) -> Result<Vec<u8>, String> {
     let (w, h) = (img.width(), img.height());
     if w.max(h) > WEBP_MAX_SIDE {
-        return Err(WEBP_TOO_BIG.into());
+        return Err(t!("WebP не бывает больше 16383 точек по стороне", "WebP is limited to 16383 pixels per side").into());
     }
     let alpha = has_alpha(&img);
-    let mut cfg = webp::WebPConfig::new().map_err(|_| "WebP: сбой настройки")?;
+    let mut cfg = webp::WebPConfig::new().map_err(|_| t!("WebP: сбой настройки", "WebP: setup failed"))?;
     cfg.lossless = quality.is_none() as i32;
     cfg.quality = quality.map_or(75.0, f32::from);
     cfg.method = if quality.is_some() { 5 } else { 4 };
@@ -312,7 +313,7 @@ fn encode_webp(src: &Source, img: DynamicImage, quality: Option<u8>, keep_meta: 
     if icc.is_none() && exif.is_none() {
         return Ok(bytes);
     }
-    webp_with_meta(&bytes, [w, h], alpha, icc.as_deref(), exif.as_deref()).ok_or_else(|| "WebP: сбой записи".into())
+    webp_with_meta(&bytes, [w, h], alpha, icc.as_deref(), exif.as_deref()).ok_or_else(|| t!("WebP: сбой записи", "WebP: encoding failed").into())
 }
 
 /// Пересобирает WebP в расширенный вид (VP8X): профиль, картинка, EXIF.
@@ -381,7 +382,7 @@ pub fn overwrite(path: &Path, xf: Xf, crop: Option<[u32; 4]>) -> Result<Vec<u8>,
     let format = image::guess_format(&old).or_else(|_| ImageFormat::from_path(path)).map_err(|e| e.to_string())?;
     let png = |d: image::ImageResult<image::codecs::png::PngDecoder<_>>| d.and_then(|d| d.is_apng()).unwrap_or(false);
     if format == ImageFormat::Png && png(image::codecs::png::PngDecoder::new(Cursor::new(&old))) {
-        return Err("анимированный PNG не поддерживается".into());
+        return Err(t!("анимированный PNG не поддерживается", "animated PNG is not supported").into());
     }
     let src = load(path, xf, crop)?;
     // Качество — как у исходного: выше только раздует файл.
@@ -455,7 +456,7 @@ mod tests {
     #[test]
     fn all_formats_keep_size_and_profile() {
         let src = Source { img: DynamicImage::ImageRgba8(sample()), icc: Some(icc()), exif: None, cropped: false, jpeg: None, file: None };
-        for (format, _) in Format::ALL {
+        for (format, _) in Format::all() {
             let p = Params { format, quality: 90, size: [20, 10], keep_meta: true };
             let bytes = encode(&src, &p).unwrap();
             let r = image::ImageReader::new(Cursor::new(&bytes)).with_guessed_format().unwrap();
@@ -533,7 +534,7 @@ mod tests {
             let src = load(&f.path(), Xf::default(), None).unwrap();
             let len = f.metadata().unwrap().len();
             println!("{:?} {len} {:?} {}x{}", f.file_name(), src.jpeg, src.img.width(), src.img.height());
-            for (format, name) in Format::ALL {
+            for (format, name) in Format::all() {
                 for quality in if format.is_lossy() { vec![75, 82, 90] } else { vec![0] } {
                     let t = std::time::Instant::now();
                     let size = [src.img.width(), src.img.height()];

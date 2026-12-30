@@ -1,6 +1,6 @@
 [package]
 name = "rilux"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 description = "Rilux — fast, lightweight image viewer for Windows, macOS and Linux"
 license = "MIT"
@@ -24,6 +24,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 notify = { version = "6", default-features = false }
 webp = { version = "0.3.1", default-features = false }
 jpeg-encoder = "0.7.1"
+sys-locale = "0.3"
 serde_json = "1"
 sha2 = "0.10"
 oxipng = { version = "10.2.1", default-features = false, features = ["parallel"] }

@@ -100,7 +100,7 @@ pub fn save(path: &Path, xf: Xf) -> Result<(), String> {
     match ext_of(path).as_str() {
         "jpg" | "jpeg" | "jpe" | "jfif" => save_jpeg(path, xf),
         "png" | "bmp" | "dib" | "tif" | "tiff" | "tga" | "qoi" => crate::export::overwrite(path, xf, None).map(|_| ()),
-        _ => Err("для этого формата сохранение поворота не поддерживается".into()),
+        _ => Err(t!("для этого формата сохранение поворота не поддерживается", "saving rotation is not supported for this format").into()),
     }
 }
 
@@ -225,8 +225,8 @@ fn jpeg_orientation(data: &[u8]) -> Option<u16> {
 
 fn jpeg_set_orientation(data: &[u8], code: u16) -> Result<Vec<u8>, String> {
     if let Some((seg, t0, end)) = find_exif(data) {
-        let t = Tiff::new(&data[t0..end]).ok_or("повреждённый EXIF")?;
-        let (ifd, n, entry) = t.ifd0().ok_or("повреждённый EXIF")?;
+        let t = Tiff::new(&data[t0..end]).ok_or(t!("повреждённый EXIF", "damaged EXIF data"))?;
+        let (ifd, n, entry) = t.ifd0().ok_or(t!("повреждённый EXIF", "damaged EXIF data"))?;
         if let Some(e) = entry {
             // Тег есть — меняем значение на месте (тип SHORT, одно значение).
             let mut out = data.to_vec();
@@ -264,7 +264,7 @@ fn jpeg_set_orientation(data: &[u8], code: u16) -> Result<Vec<u8>, String> {
         new_tiff[4..8].copy_from_slice(&p);
         let seg_len = 2 + 6 + new_tiff.len();
         if seg_len > 0xFFFF {
-            return Err("EXIF слишком большой".into());
+            return Err(t!("EXIF слишком большой", "EXIF data is too large").into());
         }
         let mut out = Vec::with_capacity(data.len() + 32);
         out.extend_from_slice(&data[..seg]);
@@ -278,7 +278,7 @@ fn jpeg_set_orientation(data: &[u8], code: u16) -> Result<Vec<u8>, String> {
 
     // EXIF нет — вставляем минимальный блок после SOI (и после APP0/JFIF, если он первый).
     if data.len() < 4 || data[0] != 0xFF || data[1] != 0xD8 {
-        return Err("файл не похож на JPEG".into());
+        return Err(t!("файл не похож на JPEG", "this does not look like a JPEG file").into());
     }
     let mut at = 2;
     if data[2] == 0xFF && data[3] == 0xE0 && data.len() >= 6 {

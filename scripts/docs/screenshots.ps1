@@ -4,14 +4,16 @@
 # своего окна (режим RILUX_CAPTURE), поэтому ваши настройки и экран не затрагиваются.
 
 # -Only main,info — переснять только указанные сцены.
-param([string[]]$Only)
+# -Lang en — кадры с английским интерфейсом, в docs/screenshots/en.
+param([string[]]$Only, [ValidateSet('ru', 'en')][string]$Lang = 'ru')
 
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '../..')
 $exe = Join-Path $root 'target/release/rilux.exe'
 $docs = Join-Path $root 'docs/screenshots'
+if ($Lang -eq 'en') { $docs = Join-Path $docs 'en' }
 $work = Join-Path ([IO.Path]::GetTempPath()) 'rilux-docs'
-$out = Join-Path $work 'raw'
+$out = Join-Path $work "raw-$Lang"
 $demo = Join-Path $work 'demo'
 New-Item -ItemType Directory -Force $out, $demo | Out-Null
 
@@ -20,15 +22,26 @@ if (-not (Get-ChildItem $demo -File -ErrorAction SilentlyContinue)) {
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось создать демо-изображения' }
 }
 
+# Для английских кадров — те же снимки с английскими именами.
+$names = @{ 'Абстракция.jpg' = 'Abstract.jpg'; 'Горный закат.jpg' = 'Alpine sunset.jpg'; 'Дюны.jpg' = 'Dunes.jpg'
+    'Пиксель-арт.png' = 'Pixel art.png'; 'Прозрачность.png' = 'Transparency.png'; 'Северное сияние.jpg' = 'Northern lights.jpg'; 'Фрактал.png' = 'Fractal.png' }
+if ($Lang -eq 'en') {
+    $ru = $demo
+    $demo = Join-Path $work 'demo-en'
+    New-Item -ItemType Directory -Force $demo | Out-Null
+    foreach ($n in $names.Keys) { Copy-Item (Join-Path $ru $n) (Join-Path $demo $names[$n]) -Force }
+}
+
 function Invoke-Scene([string]$Name, [string]$File, [string]$Steps, [hashtable]$Settings = @{}) {
     if ($Only -and $Only -notcontains $Name) { return }
+    if ($Lang -eq 'en') { $File = $names[$File] }
     $profileDir = Join-Path $work "profile-$Name"
     Remove-Item $profileDir -Recurse -Force -ErrorAction SilentlyContinue
     $cfg = Join-Path $profileDir 'Rilux'
     New-Item -ItemType Directory -Force $cfg | Out-Null
     # Отдельное окно: не передавать файл уже запущенному Rilux.
     Set-Content (Join-Path $cfg 'multi-window') '' -Encoding ascii
-    $kv = [ordered]@{ dark_mode = 'true'; strip = 'false'; info = 'false'; checker = 'true'; pixel = 'false'
+    $kv = [ordered]@{ lang = $Lang; updates = 'false'; dark_mode = 'true'; strip = 'false'; info = 'false'; checker = 'true'; pixel = 'false'
         opacity = '1.000'; sort = 'name'; sort_rev = 'false'; slide_interval = '5'; confirm_delete = 'true'
         maximized = 'false'; window = '' }
     foreach ($k in $Settings.Keys) { $kv[$k] = $Settings[$k] }
@@ -62,7 +75,7 @@ Invoke-Scene 'menu'        'Дюны.jpg'            'more;wait=0.8;shot'       
 $icon = Join-Path $work 'icon.png'
 & $exe --write-icon $icon
 "Оформление -> $docs"
-python (Join-Path $PSScriptRoot 'frame.py') $out $docs $icon
+python (Join-Path $PSScriptRoot 'frame.py') $out $docs $icon $Lang
 if ($LASTEXITCODE -ne 0) { throw 'Не удалось оформить кадры' }
 'Готово.'
 

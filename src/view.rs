@@ -209,7 +209,7 @@ impl App {
                 Err(msg) => {
                     let name = file_name(&cur.path);
                     let body = format!("{name}\n{msg}");
-                    self.message_card(&painter, self.canvas, Icon::Warning, "Не удалось открыть файл", &body, e, pal);
+                    self.message_card(&painter, self.canvas, Icon::Warning, t!("Не удалось открыть файл", "Couldn't open the file"), &body, e, pal);
                 }
             }
         } else if self.pending.is_none() {
@@ -257,7 +257,7 @@ impl App {
             let p = ui.painter();
             p.rect_filled(r, 18.0, pal.accent.gamma_multiply(0.10 * da));
             p.rect_stroke(r, 18.0, Stroke::new(2.0_f32, pal.accent.gamma_multiply(da)));
-            p.text(r.center(), Align2::CENTER_CENTER, "Отпустите, чтобы открыть", FontId::proportional(20.0), pal.text.gamma_multiply(da));
+            p.text(r.center(), Align2::CENTER_CENTER, t!("Отпустите, чтобы открыть", "Drop to open"), FontId::proportional(20.0), pal.text.gamma_multiply(da));
         }
     }
 
@@ -355,16 +355,16 @@ impl App {
         painter.rect_filled(ring, 28.0, pal.surface.gamma_multiply(a));
         painter.rect_stroke(ring, 28.0, Stroke::new(1.0_f32, pal.stroke.gamma_multiply(a)));
         paint_icon(&painter, self.has_icons, ring.center(), Icon::Photo, 40.0, pal.accent.gamma_multiply(a));
-        painter.text(c + vec2(0.0, 20.0), Align2::CENTER_CENTER, "Нет открытого изображения", FontId::proportional(22.0), pal.text.gamma_multiply(a));
+        painter.text(c + vec2(0.0, 20.0), Align2::CENTER_CENTER, t!("Нет открытого изображения", "No image open"), FontId::proportional(22.0), pal.text.gamma_multiply(a));
         painter.text(
             c + vec2(0.0, 48.0),
             Align2::CENTER_CENTER,
-            "Нажмите Ctrl+O или перетащите файл в окно",
+            t!("Нажмите Ctrl+O или перетащите файл в окно", "Press Ctrl+O or drop a file here"),
             FontId::proportional(14.0),
             pal.text_dim.gamma_multiply(a),
         );
         let btn_rect = Rect::from_center_size(c + vec2(0.0, 96.0), vec2(170.0, 38.0));
-        let btn = egui::Button::new(RichText::new("Открыть файл…").color(Color32::WHITE).size(14.5))
+        let btn = egui::Button::new(RichText::new(t!("Открыть файл…", "Open a file…")).color(Color32::WHITE).size(14.5))
             .fill(pal.accent)
             .stroke(Stroke::NONE)
             .rounding(10.0);

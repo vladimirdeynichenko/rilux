@@ -58,9 +58,9 @@ pub fn recycle(paths: &[PathBuf]) -> Result<(), String> {
     };
     let r = unsafe { SHFileOperationW(&mut op) };
     if r != 0 {
-        Err(format!("код {r:#x}"))
+        Err(tf!("код {r:#x}", "code {r:#x}"))
     } else if op.fAnyOperationsAborted.as_bool() {
-        Err("операция прервана".into())
+        Err(t!("операция прервана", "the operation was interrupted").into())
     } else {
         Ok(())
     }

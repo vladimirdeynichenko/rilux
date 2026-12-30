@@ -37,7 +37,7 @@ pub fn read(path: &Path) -> Meta {
 
     let mut fields = Vec::new();
     if let Some(v) = get(Tag::DateTimeOriginal).or_else(|| get(Tag::DateTime)) {
-        fields.push(("Дата съёмки", v));
+        fields.push(("Taken", v));
     }
     let camera = match (get(Tag::Make), get(Tag::Model)) {
         (Some(make), Some(model)) => {
@@ -51,25 +51,25 @@ pub fn read(path: &Path) -> Meta {
         (a, b) => a.or(b),
     };
     if let Some(v) = camera {
-        fields.push(("Камера", v));
+        fields.push(("Camera", v));
     }
     if let Some(v) = get(Tag::LensModel) {
-        fields.push(("Объектив", v));
+        fields.push(("Lens", v));
     }
     if let Some(v) = get(Tag::ExposureTime) {
-        fields.push(("Выдержка", v.replace(" s", " с")));
+        fields.push(("Exposure", v));
     }
     if let Some(v) = get(Tag::FNumber) {
-        fields.push(("Диафрагма", v));
+        fields.push(("Aperture", v));
     }
     if let Some(v) = get(Tag::PhotographicSensitivity) {
         fields.push(("ISO", v));
     }
     if let Some(v) = get(Tag::FocalLength) {
-        fields.push(("Фокусное", v.replace(" mm", " мм")));
+        fields.push(("Focal length", v));
     }
     if let Some(v) = get(Tag::Software) {
-        fields.push(("Программа", v));
+        fields.push(("Software", v));
     }
 
     let coord = |tag: Tag, reftag: Tag| -> Option<f64> {
@@ -87,4 +87,18 @@ pub fn read(path: &Path) -> Meta {
         .filter(|(a, b)| a.is_finite() && b.is_finite() && (*a != 0.0 || *b != 0.0));
 
     Meta { fields, gps }
+}
+
+/// Подпись поля на языке интерфейса: сами поля хранятся с английскими именами.
+pub fn label(field: &'static str) -> &'static str {
+    match field {
+        "Taken" => t!("Дата съёмки", "Taken"),
+        "Camera" => t!("Камера", "Camera"),
+        "Lens" => t!("Объектив", "Lens"),
+        "Exposure" => t!("Выдержка", "Exposure"),
+        "Aperture" => t!("Диафрагма", "Aperture"),
+        "Focal length" => t!("Фокусное", "Focal length"),
+        "Software" => t!("Программа", "Software"),
+        _ => field,
+    }
 }

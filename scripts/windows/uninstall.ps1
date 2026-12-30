@@ -30,4 +30,4 @@ Remove-Item (Join-Path ([Environment]::GetFolderPath('Programs')) 'Rilux.lnk') -
 Remove-Item (Join-Path $env:APPDATA 'Rilux') -Recurse -Force
 # Сам скрипт лежит в папке установки — удаляем её с задержкой.
 Start-Process cmd.exe -ArgumentList "/c timeout /t 2 >nul & rmdir /s /q `"$Dir`"" -WindowStyle Hidden
-Write-Host 'Rilux удалён.'
+Write-Host $(if ((Get-UICulture).Name -like 'ru*') { 'Rilux удалён.' } else { 'Rilux has been uninstalled.' })

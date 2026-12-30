@@ -14,6 +14,9 @@ if (-not $Source) {
 }
 
 $ErrorActionPreference = 'Stop'
+# Сообщения — на языке Windows: русский или английский.
+$Ru = (Get-UICulture).Name -like 'ru*'
+function T([string]$ru, [string]$en) { if ($Ru) { $ru } else { $en } }
 $AppName = 'Rilux'
 $ProgId  = 'Rilux.Image'
 $Dir     = Join-Path $env:LOCALAPPDATA 'Programs\Rilux'
@@ -31,14 +34,14 @@ Remove-Item Env:RILUX_REOPEN -ErrorAction SilentlyContinue
 trap {
     if (-not $Update) { break }
     # Консоли у обновления нет: об ошибке говорим окном и возвращаем прежнюю версию.
-    $text = "Не получилось обновить Rilux: $_`n`nСкачайте новую версию на странице github.com/vladimirdeynichenko/rilux"
+    $text = T "Не получилось обновить Rilux: $_`n`nСкачайте новую версию на странице github.com/vladimirdeynichenko/rilux" "Rilux was not updated: $_`n`nDownload the new version from github.com/vladimirdeynichenko/rilux"
     if (-not $env:CI) { (New-Object -ComObject WScript.Shell).Popup($text, 0, 'Rilux', 16) | Out-Null }
     if (Test-Path $Exe) { Start-Process $Exe }
     exit 1
 }
 
 if (-not $Source -or -not (Test-Path $Source)) {
-    throw 'Не найден Rilux.exe рядом с установщиком (или выполните cargo build --release)'
+    throw (T 'Не найден Rilux.exe рядом с установщиком (или выполните cargo build --release)' 'Rilux.exe is missing next to the installer (or run cargo build --release)')
 }
 
 # Программа раньше называлась Viewer: переносим настройки и убираем старую регистрацию.
@@ -77,8 +80,8 @@ function Set-Reg([string]$Key, [string]$Name, $Value) {
 $open = "`"$Exe`" `"%1`""
 
 # ProgID — как Windows открывает файлы через Rilux.
-Set-Reg "Software\Classes\$ProgId" '' 'Изображение'
-Set-Reg "Software\Classes\$ProgId" 'FriendlyTypeName' 'Изображение'
+Set-Reg "Software\Classes\$ProgId" '' (T 'Изображение' 'Image')
+Set-Reg "Software\Classes\$ProgId" 'FriendlyTypeName' (T 'Изображение' 'Image')
 Set-Reg "Software\Classes\$ProgId\DefaultIcon" '' "`"$Exe`",0"
 Set-Reg "Software\Classes\$ProgId\shell" '' 'open'
 Set-Reg "Software\Classes\$ProgId\shell\open" 'FriendlyAppName' $AppName
@@ -92,7 +95,7 @@ Set-Reg "Software\Classes\Applications\Rilux.exe\shell\open\command" '' $open
 # Возможности приложения — по ним Windows показывает его в «Приложениях по умолчанию».
 $caps = "Software\$AppName\Capabilities"
 Set-Reg $caps 'ApplicationName' $AppName
-Set-Reg $caps 'ApplicationDescription' 'Лёгкий просмотрщик изображений'
+Set-Reg $caps 'ApplicationDescription' (T 'Лёгкий просмотрщик изображений' 'Lightweight image viewer')
 Set-Reg $caps 'ApplicationIcon' "`"$Exe`",0"
 foreach ($e in $Exts) {
     Set-Reg "$caps\FileAssociations" ".$e" $ProgId
@@ -122,7 +125,7 @@ New-ItemProperty -LiteralPath "Registry::HKEY_CURRENT_USER\$un" -Name 'NoRepair'
 $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Rilux.lnk'
 $sh = New-Object -ComObject WScript.Shell
 $s = $sh.CreateShortcut($lnk); $s.TargetPath = $Exe; $s.WorkingDirectory = $Dir
-$s.IconLocation = "$Exe,0"; $s.Description = 'Просмотр изображений'; $s.Save()
+$s.IconLocation = "$Exe,0"; $s.Description = T 'Просмотр изображений' 'Image viewer'; $s.Save()
 
 # Сообщить проводнику об изменении ассоциаций.
 Add-Type -Namespace Win32 -Name Shell -MemberDefinition @'
@@ -130,7 +133,7 @@ Add-Type -Namespace Win32 -Name Shell -MemberDefinition @'
 '@
 [Win32.Shell]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)
 
-Write-Host "Установлено: $Exe"
+Write-Host (T "Установлено: $Exe" "Installed: $Exe")
 # Windows не позволяет программам самим назначать себя по умолчанию —
 # открываем страницу параметров Rilux, где это делается одной кнопкой.
 if ($Update) {

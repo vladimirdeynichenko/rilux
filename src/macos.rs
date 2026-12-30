@@ -82,7 +82,7 @@ pub fn sips<T>(path: &Path, read: impl FnOnce(&Path) -> Result<T, String>) -> Re
     let res = if status.status.success() {
         read(&out)
     } else {
-        Err("формат не поддерживается".into())
+        Err(t!("формат не поддерживается", "the format is not supported").into())
     };
     let _ = std::fs::remove_file(&out);
     res

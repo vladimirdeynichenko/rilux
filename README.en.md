@@ -20,14 +20,12 @@ themselves so nothing distracts from the picture. It is written in Rust and ship
 Smooth zoom, EXIF and histogram, side-by-side comparison and picking, cropping and saving to
 other formats, slideshow and multi-photo printing — the same on Windows, macOS and Linux.
 
-> The interface is currently in Russian.
-
 <p align="center">
   <a href="https://github.com/vladimirdeynichenko/rilux/releases/latest"><b>⬇ Download Rilux</b></a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/main.webp" alt="Rilux: image with thumbnail strip and toolbar" width="100%">
+  <img src="docs/screenshots/en/main.webp" alt="Rilux: image with thumbnail strip and toolbar" width="100%">
 </p>
 
 ## Features
@@ -53,6 +51,9 @@ other formats, slideshow and multi-photo printing — the same on Windows, macOS
 - **Delete to Trash with undo:** the file can be restored for 8 seconds.
 - **Copy the image itself** to the clipboard.
 - **Sort** by name, date or size; **auto-refresh** when files in the folder change.
+- **Updates from the app:** Rilux tells you about a new version and installs it when you click Update.
+  Check by hand or turn the daily check off in the “…” menu.
+- **English and Russian interface:** follows the system language, or pick one in the “…” menu.
 
 ### Picking
 - **Mark** images with M and show only the marked ones; marks persist between launches.
@@ -73,15 +74,15 @@ WIC on Windows, ImageIO on macOS.
 
 | | |
 |:---:|:---:|
-| <img src="docs/screenshots/crop.webp" alt="Cropping with a 16:9 ratio"> | <img src="docs/screenshots/export.webp" alt="Save As dialog"> |
+| <img src="docs/screenshots/en/crop.webp" alt="Cropping with a 16:9 ratio"> | <img src="docs/screenshots/en/export.webp" alt="Save As dialog"> |
 | **Crop** with a choice of ratios | **Save As:** format, dimensions and file size |
-| <img src="docs/screenshots/picks.webp" alt="Marked images and the picking panel"> | <img src="docs/screenshots/menu.webp" alt="Settings menu"> |
+| <img src="docs/screenshots/en/picks.webp" alt="Marked images and the picking panel"> | <img src="docs/screenshots/en/menu.webp" alt="Settings menu"> |
 | **Picking:** marks and batch actions | **“…” menu:** window opacity, slideshow, sorting |
-| <img src="docs/screenshots/info.webp" alt="Info panel with EXIF and histogram"> | <img src="docs/screenshots/compare.webp" alt="Comparing two images"> |
+| <img src="docs/screenshots/en/info.webp" alt="Info panel with EXIF and histogram"> | <img src="docs/screenshots/en/compare.webp" alt="Comparing two images"> |
 | **Info:** EXIF, GPS and histogram | **Compare** two images with shared zoom |
-| <img src="docs/screenshots/print.webp" alt="Print preview, 4 images per sheet"> | <img src="docs/screenshots/light.webp" alt="Light theme"> |
+| <img src="docs/screenshots/en/print.webp" alt="Print preview, 4 images per sheet"> | <img src="docs/screenshots/en/light.webp" alt="Light theme"> |
 | **Print:** several images per sheet | **Light theme** |
-| <img src="docs/screenshots/pixel.webp" alt="Pixel mode with grid"> | <img src="docs/screenshots/transparent.webp" alt="Checkerboard behind a transparent PNG"> |
+| <img src="docs/screenshots/en/pixel.webp" alt="Pixel mode with grid"> | <img src="docs/screenshots/en/transparent.webp" alt="Checkerboard behind a transparent PNG"> |
 | **Pixel mode** with grid | **Checkerboard** behind transparency |
 
 <sub>Demo images are generated procedurally by <code>scripts/docs/demo_images.py</code>.</sub>
@@ -173,7 +174,14 @@ Right-click an image for the context menu; the “…” button opens settings.
 <summary>Where are settings stored?</summary>
 
 Windows — `%APPDATA%\Rilux`, macOS — `~/Library/Application Support/Rilux`,
-Linux — `~/.config/Rilux`. Rilux sends nothing over the network.
+Linux — `~/.config/Rilux`.
+</details>
+
+<details>
+<summary>Does Rilux send anything over the network?</summary>
+
+No. Once a day Rilux asks GitHub for the latest version number, and it downloads a new version from there only when
+you click the button. Your images, their names and any data about you are never sent. You can turn the check off in the “…” menu.
 </details>
 
 <details>

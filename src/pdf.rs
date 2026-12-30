@@ -30,7 +30,7 @@ pub fn render(items: &[(PathBuf, Xf)], opts: &Opts, out: &Path, progress: &dyn F
     let mut pdf = Pdf::new();
     let mut cached: Option<(usize, RgbaImage)> = None;
     for (pi, page) in pages.iter().enumerate() {
-        progress(format!("Подготовка: лист {} из {}…", pi + 1, pages.len()));
+        progress(tf!("Подготовка: лист {} из {}…", "Preparing sheet {} of {}…", pi + 1, pages.len()));
         let mut content = String::new();
         let mut images = Vec::new();
         for &(img_i, cell_i) in page {

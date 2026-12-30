@@ -5,11 +5,13 @@
 #   ./install.sh --default     — установить и сразу открывать изображения в Rilux
 #   ./install.sh --no-default  — только установить
 set -eu
+# Сообщения — на языке системы: русский или английский.
+case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in ru*) say() { printf '%s\n' "$1"; } ;; *) say() { printf '%s\n' "$2"; } ;; esac
 
 here=$(cd "$(dirname "$0")" && pwd)
 bin="$here/rilux"
 [ -x "$bin" ] || bin="$here/../../target/release/rilux"
-[ -x "$bin" ] || { echo "Не найден исполняемый файл rilux рядом со скриптом (или выполните cargo build --release)"; exit 1; }
+[ -x "$bin" ] || { say "Не найден исполняемый файл rilux рядом со скриптом (или выполните cargo build --release)" "The rilux program is missing next to this script (or run cargo build --release)"; exit 1; }
 
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 dest_bin="$HOME/.local/bin/rilux"
@@ -36,7 +38,7 @@ done
 make_default=${1:-ask}
 if [ "$make_default" = ask ]; then
     if [ -t 0 ]; then
-        printf 'Открывать изображения в Rilux по умолчанию? [Д/н] '
+        printf '%s ' "$(say 'Открывать изображения в Rilux по умолчанию? [Д/н]' 'Open images in Rilux by default? [Y/n]')"
         read -r answer || answer=
         case "$answer" in n*|N*|н*|Н*) make_default=--no-default ;; *) make_default=--default ;; esac
     else
@@ -63,13 +65,13 @@ if [ "$make_default" = --default ]; then
         done
     fi
     if command -v xdg-mime >/dev/null && [ "$(xdg-mime query default image/jpeg 2>/dev/null)" != rilux.desktop ]; then
-        echo "Не удалось назначить Rilux по умолчанию автоматически."
-        echo "Выберите его вручную: правый щелчок по картинке → «Открыть с помощью» → Rilux → «Всегда»."
+        say "Не удалось назначить Rilux по умолчанию автоматически." "Could not make Rilux the default automatically."
+        say "Выберите его вручную: правый щелчок по картинке → «Открыть с помощью» → Rilux → «Всегда»." "Choose it by hand: right-click an image → Open With → Rilux → Always."
     else
-        echo "Rilux назначен программой по умолчанию для изображений."
+        say "Rilux назначен программой по умолчанию для изображений." "Rilux is now the default app for images."
     fi
 fi
 
-echo "Установлено: $dest_bin"
-case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "Чтобы запускать rilux из терминала, добавьте ~/.local/bin в PATH." ;; esac
-echo "Удаление: $data/rilux-uninstall.sh"
+say "Установлено: $dest_bin" "Installed: $dest_bin"
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) say "Чтобы запускать rilux из терминала, добавьте ~/.local/bin в PATH." "To run rilux from a terminal, add ~/.local/bin to PATH." ;; esac
+say "Удаление: $data/rilux-uninstall.sh" "To uninstall: $data/rilux-uninstall.sh"

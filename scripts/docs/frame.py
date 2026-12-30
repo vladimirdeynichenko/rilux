@@ -9,7 +9,8 @@ import sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 RAW, OUT, ICON = sys.argv[1], sys.argv[2], sys.argv[3]
-DOCS = os.path.dirname(os.path.abspath(OUT))
+LANG = sys.argv[4]
+DOCS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs")
 os.makedirs(OUT, exist_ok=True)
 
 WIDTH = 1600   # ширина кадра в README (исходник — 2400 px при масштабе 150%)
@@ -93,5 +94,4 @@ def banner(lang):
     print("  " + os.path.basename(path), os.path.getsize(path) // 1024, "КБ")
 
 
-banner("ru")
-banner("en")
+banner(LANG)

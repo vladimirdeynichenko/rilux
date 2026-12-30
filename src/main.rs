@@ -1,5 +1,8 @@
 ﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[macro_use]
+mod i18n;
+
 mod capture;
 mod crop;
 mod edit;
@@ -148,6 +151,7 @@ fn main() -> eframe::Result<()> {
         println!("Rilux {}", update::NOW);
         return Ok(());
     }
+    i18n::set("");
     if args.get(1).is_some_and(|a| a == "--update") {
         if let Err(e) = update::console() {
             eprintln!("{e}");
@@ -388,6 +392,8 @@ pub struct App {
 
     // настройки
     pub dark: bool,
+    /// Язык интерфейса: «ru», «en» или пусто — как в системе.
+    pub lang: String,
     pub opacity: f32,
     applied_opacity: f32,
     pub checker: bool,
@@ -479,6 +485,8 @@ impl App {
         // RILUX_VECTOR_ICONS — рисованные значки вместо Segoe (для проверки вида macOS/Linux).
         let has_icons = theme::setup_fonts(ctx) && std::env::var_os("RILUX_VECTOR_ICONS").is_none();
         theme::install(ctx);
+        let lang = get(cc, "lang", |v| Some(v.to_string())).unwrap_or_default();
+        i18n::set(&lang);
         let dark = get(cc, "dark_mode", parse_bool).unwrap_or_else(theme::system_is_dark);
         theme::set_dark(ctx, dark);
         let maximized = get(cc, "maximized", parse_bool).unwrap_or(false);
@@ -524,6 +532,7 @@ impl App {
             sy: 1.0,
             dragging: false,
             dark,
+            lang,
             opacity: get(cc, "opacity", |v| v.parse::<f32>().ok()).unwrap_or(1.0).clamp(0.2, 1.0),
             applied_opacity: 1.0,
             checker: get(cc, "checker", parse_bool).unwrap_or(true),
@@ -632,7 +641,7 @@ impl App {
         if path.is_dir() {
             let files = self.listing(&path);
             if files.is_empty() {
-                self.show_toast("В папке нет изображений");
+                self.show_toast(t!("В папке нет изображений", "No images in this folder"));
                 return;
             }
             self.files = files;
@@ -827,10 +836,10 @@ impl App {
                     self.busy = false;
                     match res {
                         Ok(()) => {
-                            self.show_toast("Поворот сохранён в файл");
+                            self.show_toast(t!("Поворот сохранён в файл", "Rotation saved to the file"));
                             self.reload(ctx, path);
                         }
-                        Err(e) => self.show_toast(format!("Не удалось сохранить: {e}")),
+                        Err(e) => self.show_toast(tf!("Не удалось сохранить: {e}", "Couldn't save: {e}")),
                     }
                 }
                 Msg::Cropped(path, res) => {
@@ -841,9 +850,9 @@ impl App {
                             self.undo_ops.push(picks::UndoOp { at: Instant::now(), kind });
                             self.crop = None;
                             self.reload(ctx, path);
-                            self.show_toast(theme::keys("Снимок обрезан. Отменить — Ctrl+Z"));
+                            self.show_toast(theme::keys(t!("Снимок обрезан. Отменить — Ctrl+Z", "Image cropped. Undo with Ctrl+Z")));
                         }
-                        Err(e) => self.show_toast(format!("Не удалось обрезать: {e}")),
+                        Err(e) => self.show_toast(tf!("Не удалось обрезать: {e}", "Couldn't crop: {e}")),
                     }
                 }
                 Msg::Weight(path, params, res) => {
@@ -854,8 +863,8 @@ impl App {
                 Msg::Exported(path, res) => {
                     self.busy = false;
                     match res {
-                        Ok(n) => self.show_toast(format!("Сохранено: «{}», {}", file_name(&path), human_size(n))),
-                        Err(e) => self.show_toast(format!("Не удалось сохранить: {e}")),
+                        Ok(n) => self.show_toast(tf!("Сохранено: «{}», {}", "Saved: “{}”, {}", file_name(&path), human_size(n))),
+                        Err(e) => self.show_toast(tf!("Не удалось сохранить: {e}", "Couldn't save: {e}")),
                     }
                 }
                 Msg::Transferred(kind, done, errors) => self.transferred(ctx, kind, done, errors),
@@ -1207,7 +1216,7 @@ impl App {
                 Action::Print if has => {
                     self.print_ui = Some(printui::PrintUi::default());
                 }
-                Action::Print => self.show_toast("Нечего печатать — откройте изображение"),
+                Action::Print => self.show_toast(t!("Нечего печатать — откройте изображение", "Nothing to print. Open an image first")),
                 Action::Theme => {
                     self.dark = !self.dark;
                     theme::set_dark(ctx, self.dark);
@@ -1230,7 +1239,7 @@ impl App {
                     if let Some(cur) = &self.current {
                         let text = cur.path.display().to_string();
                         ctx.output_mut(|o| o.copied_text = text);
-                        self.show_toast("Путь скопирован");
+                        self.show_toast(t!("Путь скопирован", "Path copied"));
                     }
                 }
                 Action::CopyImage if has => self.copy_image(ctx),
@@ -1292,18 +1301,18 @@ impl App {
                     if let Some(s) = &mut self.slideshow {
                         s.paused = !s.paused;
                         s.shown_at = Instant::now();
-                        let t = if s.paused { "Пауза" } else { "Слайд-шоу продолжается" };
+                        let t = if s.paused { t!("Пауза", "Paused") } else { t!("Слайд-шоу продолжается", "Slideshow resumed") };
                         self.show_toast(t);
                     }
                 }
                 Action::Checker => {
                     self.checker = !self.checker;
-                    let t = if self.checker { "Шахматный фон: вкл." } else { "Шахматный фон: выкл." };
+                    let t = if self.checker { t!("Шахматный фон: вкл.", "Checkerboard: on") } else { t!("Шахматный фон: выкл.", "Checkerboard: off") };
                     self.show_toast(t);
                 }
                 Action::Pixel => {
                     self.pixel = !self.pixel;
-                    let t = if self.pixel { "Пиксельный режим: вкл." } else { "Пиксельный режим: выкл." };
+                    let t = if self.pixel { t!("Пиксельный режим: вкл.", "Pixel mode: on") } else { t!("Пиксельный режим: выкл.", "Pixel mode: off") };
                     self.show_toast(t);
                     // Фильтр текстуры задаётся при загрузке — перечитываем.
                     self.cache.clear();
@@ -1362,9 +1371,9 @@ impl App {
 
     fn open_dialog(&mut self, ctx: &egui::Context) {
         let mut dlg = rfd::FileDialog::new()
-            .set_title("Открыть изображение")
-            .add_filter("Изображения", &loader::all_exts())
-            .add_filter("Все файлы", &["*"]);
+            .set_title(t!("Открыть изображение", "Open an image"))
+            .add_filter(t!("Изображения", "Images"), &loader::all_exts())
+            .add_filter(t!("Все файлы", "All files"), &["*"]);
         if let Some(dir) = self.current.as_ref().and_then(|c| c.path.parent()) {
             dlg = dlg.set_directory(dir);
         }
@@ -1412,14 +1421,14 @@ impl App {
 
     fn undo_delete(&mut self, ctx: &egui::Context) {
         let Some(at) = self.pending_deletes.last().map(|d| d.at) else {
-            self.show_toast("Нечего отменять");
+            self.show_toast(t!("Нечего отменять", "Nothing to undo"));
             return;
         };
         let (back, keep): (Vec<_>, Vec<_>) = std::mem::take(&mut self.pending_deletes).into_iter().partition(|d| d.at == at);
         self.pending_deletes = keep;
         self.marks.extend(back.iter().filter(|d| d.marked).map(|d| d.path.clone()));
         self.show_restored(ctx, &back[0].path);
-        self.show_toast("Удаление отменено");
+        self.show_toast(t!("Удаление отменено", "Deletion undone"));
     }
 
     /// Отправляет в корзину удаления, срок отмены которых истёк (или все сразу).
@@ -1438,7 +1447,7 @@ impl App {
             let tx = self.msg_tx.clone();
             std::thread::spawn(move || {
                 if let Err(e) = recycle(&paths) {
-                    let _ = tx.send(Msg::Toast(format!("Не удалось удалить: {e}")));
+                    let _ = tx.send(Msg::Toast(tf!("Не удалось удалить: {e}", "Couldn't delete: {e}")));
                 }
             });
         }
@@ -1452,17 +1461,17 @@ impl App {
         }
         let Some(cur) = self.current.clone().filter(|c| c.content.is_ok()) else { return };
         if self.files.len() < 2 {
-            self.show_toast("Для сравнения нужен второй снимок в папке");
+            self.show_toast(t!("Для сравнения нужен второй снимок в папке", "To compare, the folder needs a second image"));
             return;
         }
         self.compare = Some((cur, self.xf));
         self.step(ctx, 1);
-        self.show_toast("Сравнение: ←/→ меняют правый снимок, Esc — выход");
+        self.show_toast(t!("Сравнение: ←/→ меняют правый снимок, Esc — выход", "Compare: ←/→ change the right image, Esc to exit"));
     }
 
     fn start_slideshow(&mut self, ctx: &egui::Context) {
         if self.files.len() < 2 {
-            self.show_toast("Для слайд-шоу нужно несколько снимков");
+            self.show_toast(t!("Для слайд-шоу нужно несколько снимков", "A slideshow needs several images"));
             return;
         }
         self.compare = None;
@@ -1471,7 +1480,7 @@ impl App {
             ctx.send_viewport_cmd(ViewportCommand::Fullscreen(true));
         }
         self.slideshow = Some(Slideshow { paused: false, was_fullscreen, shown_at: Instant::now() });
-        self.show_toast(format!("Слайд-шоу · {} с · пробел — пауза, Esc — выход", self.slide_interval));
+        self.show_toast(tf!("Слайд-шоу · {} с · пробел — пауза, Esc — выход", "Slideshow · {} s · Space to pause, Esc to exit", self.slide_interval));
         self.last_activity = Instant::now() - Duration::from_secs(10);
     }
 
@@ -1501,12 +1510,12 @@ impl App {
     fn save_transform(&mut self) {
         let Some(cur) = &self.current else { return };
         if self.xf.is_identity() {
-            self.show_toast("Поворот не менялся — сохранять нечего");
+            self.show_toast(t!("Поворот не менялся — сохранять нечего", "The image has not been rotated, nothing to save"));
             return;
         }
         if !edit::can_save(&cur.path) {
             let ext = loader::ext_of(&cur.path).to_uppercase();
-            self.show_toast(format!("Сохранение поворота для {ext} не поддерживается"));
+            self.show_toast(tf!("Сохранение поворота для {ext} не поддерживается", "Saving rotation is not supported for {ext}"));
             return;
         }
         if self.busy {
@@ -1518,7 +1527,7 @@ impl App {
             let res = edit::save(&path, xf);
             let _ = tx.send(Msg::Saved(path, res));
         });
-        self.show_toast("Сохранение…");
+        self.show_toast(t!("Сохранение…", "Saving…"));
     }
 
     fn save_crop(&mut self) {
@@ -1527,20 +1536,20 @@ impl App {
             return;
         }
         if c.is_full() {
-            self.show_toast("Рамка охватывает весь снимок — обрезать нечего");
+            self.show_toast(t!("Рамка охватывает весь снимок — обрезать нечего", "The frame covers the whole image, nothing to crop"));
             return;
         }
         let animated = cur.content.as_ref().is_ok_and(|e| e.frames.len() > 1);
         if !edit::can_save(&cur.path) || animated {
-            self.show_toast("Этот формат нельзя перезаписать — сохраните копию");
+            self.show_toast(t!("Этот формат нельзя перезаписать — сохраните копию", "This format can't be overwritten. Save a copy instead"));
             return;
         }
         let (path, xf, crop, tx) = (cur.path.clone(), self.xf, c.pixels(), self.msg_tx.clone());
         self.busy = true;
-        self.show_toast("Сохранение…");
+        self.show_toast(t!("Сохранение…", "Saving…"));
         self.jobs.push(std::thread::spawn(move || {
             let res = std::panic::catch_unwind(|| export::overwrite(&path, xf, Some(crop)))
-                .unwrap_or_else(|_| Err("сбой кодировщика".into()));
+                .unwrap_or_else(|_| Err(t!("сбой кодировщика", "the encoder failed").into()));
             let _ = tx.send(Msg::Cropped(path, res));
         }));
     }
@@ -1549,7 +1558,7 @@ impl App {
         let Some(cur) = &self.current else { return };
         let (path, xf, tx, ctx) = (cur.path.clone(), self.xf, self.msg_tx.clone(), ctx.clone());
         let crop = self.crop.as_ref().map(|c| c.pixels());
-        self.show_toast("Копирование…");
+        self.show_toast(t!("Копирование…", "Copying…"));
         std::thread::spawn(move || {
             let read = match crop {
                 Some(_) => export::load(&path, xf, crop).map(|s| s.img.into_rgba8()),
@@ -1565,8 +1574,8 @@ impl App {
                 .map_err(|e| e.to_string())
             });
             let msg = match res {
-                Ok(()) => "Изображение скопировано в буфер обмена".to_string(),
-                Err(e) => format!("Не удалось скопировать: {e}"),
+                Ok(()) => t!("Изображение скопировано в буфер обмена", "Image copied to the clipboard").to_string(),
+                Err(e) => tf!("Не удалось скопировать: {e}", "Couldn't copy: {e}"),
             };
             let _ = tx.send(Msg::Toast(msg));
             ctx.request_repaint();
@@ -1646,6 +1655,7 @@ impl eframe::App for App {
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         storage.set_string("dark_mode", self.dark.to_string());
+        storage.set_string("lang", self.lang.clone());
         storage.set_string("maximized", self.maximized.to_string());
         storage.set_string("opacity", format!("{:.3}", self.opacity));
         storage.set_string("checker", self.checker.to_string());
@@ -1780,13 +1790,13 @@ pub fn file_name(p: &Path) -> String {
 pub fn human_size(b: u64) -> String {
     let b = b as f64;
     if b < 1024.0 {
-        format!("{b:.0} Б")
+        tf!("{b:.0} Б", "{b:.0} B")
     } else if b < 1024.0 * 1024.0 {
-        format!("{:.1} КБ", b / 1024.0)
+        tf!("{:.1} КБ", "{:.1} KB", b / 1024.0)
     } else if b < 1024.0 * 1024.0 * 1024.0 {
-        format!("{:.1} МБ", b / 1024.0 / 1024.0)
+        tf!("{:.1} МБ", "{:.1} MB", b / 1024.0 / 1024.0)
     } else {
-        format!("{:.2} ГБ", b / 1024.0 / 1024.0 / 1024.0)
+        tf!("{:.2} ГБ", "{:.2} GB", b / 1024.0 / 1024.0 / 1024.0)
     }
 }
 

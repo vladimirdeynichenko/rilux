@@ -23,14 +23,16 @@ pub enum Ratio {
     Fixed(f32, f32),
 }
 
-pub const RATIOS: [(Ratio, &str); 6] = [
-    (Ratio::Free, "Свободно"),
-    (Ratio::Original, "Исходные"),
-    (Ratio::Fixed(1.0, 1.0), "1:1"),
-    (Ratio::Fixed(4.0, 3.0), "4:3"),
-    (Ratio::Fixed(3.0, 2.0), "3:2"),
-    (Ratio::Fixed(16.0, 9.0), "16:9"),
-];
+pub fn ratios() -> [(Ratio, &'static str); 6] {
+    [
+        (Ratio::Free, t!("Свободно", "Free")),
+        (Ratio::Original, t!("Исходные", "Original")),
+        (Ratio::Fixed(1.0, 1.0), "1:1"),
+        (Ratio::Fixed(4.0, 3.0), "4:3"),
+        (Ratio::Fixed(3.0, 2.0), "3:2"),
+        (Ratio::Fixed(16.0, 9.0), "16:9"),
+    ]
+}
 
 #[derive(Clone, Copy)]
 enum Drag {
@@ -294,12 +296,12 @@ impl App {
                     ui.interact(ui.max_rect(), Id::new("crop_bar_bg"), Sense::hover());
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 2.0;
-                        for (r, name) in RATIOS {
+                        for (r, name) in ratios() {
                             let on = c.ratio == r;
                             let clicked = match r {
-                                Ratio::Free => icon_button_on(ui, icons, Icon::Free, "Любые пропорции", true, on, pal).clicked(),
+                                Ratio::Free => icon_button_on(ui, icons, Icon::Free, t!("Любые пропорции", "Any proportions"), true, on, pal).clicked(),
                                 Ratio::Original => {
-                                    icon_button_on(ui, icons, Icon::Photo, "Пропорции снимка", true, on, pal).clicked()
+                                    icon_button_on(ui, icons, Icon::Photo, t!("Пропорции снимка", "Image proportions"), true, on, pal).clicked()
                                 }
                                 Ratio::Fixed(..) => {
                                     let t = RichText::new(name).size(13.5).color(if on { pal.accent } else { pal.text });
@@ -318,25 +320,25 @@ impl App {
                             }
                         }
                         let en = c.ratio != Ratio::Free && c.ratio != Ratio::Fixed(1.0, 1.0);
-                        if icon_button_on(ui, icons, Icon::Swap, "Поменять ширину и высоту местами", en, en && c.flip, pal).clicked() {
+                        if icon_button_on(ui, icons, Icon::Swap, t!("Поменять ширину и высоту местами", "Swap width and height"), en, en && c.flip, pal).clicked() {
                             c.flip = !c.flip;
                             c.apply_aspect();
                         }
                         separator(ui, pal);
-                        if icon_button(ui, icons, Icon::Close, "Отмена  (Esc)", true, pal).clicked() {
+                        if icon_button(ui, icons, Icon::Close, t!("Отмена  (Esc)", "Cancel  (Esc)"), true, pal).clicked() {
                             acts.push(Action::Escape);
                         }
                         let own = can_save && !animated;
                         let tip = if own {
-                            "Обрезать этот файл  (Ctrl+S). Отменить — Ctrl+Z"
+                            t!("Обрезать этот файл  (Ctrl+S). Отменить — Ctrl+Z", "Crop this file  (Ctrl+S). Undo with Ctrl+Z")
                         } else {
-                            "Этот формат нельзя перезаписать — сохраните копию"
+                            t!("Этот формат нельзя перезаписать — сохраните копию", "This format can't be overwritten. Save a copy instead")
                         };
                         if icon_button(ui, icons, Icon::Save, tip, own && !busy && !c.is_full(), pal).clicked() {
                             acts.push(Action::CropSave);
                         }
                         ui.add_space(4.0);
-                        let tip = "Сохранить копию: формат, размер, качество  (Enter)";
+                        let tip = t!("Сохранить копию: формат, размер, качество  (Enter)", "Save a copy: format, size, quality  (Enter)");
                         if icon_primary(ui, icons, Icon::SaveCopy, tip, !busy, pal).clicked() {
                             acts.push(Action::SaveAs);
                         }

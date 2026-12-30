@@ -51,7 +51,7 @@ pub struct RenameUi {
 /// Переносит файл; между дисками — копированием с последующим удалением.
 fn move_file(from: &Path, to: &Path) -> Result<(), String> {
     if to.exists() {
-        return Err("файл с таким именем уже есть".into());
+        return Err(t!("файл с таким именем уже есть", "a file with this name already exists").into());
     }
     if std::fs::rename(from, to).is_ok() {
         return Ok(());
@@ -66,7 +66,7 @@ fn move_file(from: &Path, to: &Path) -> Result<(), String> {
 
 fn copy_file(from: &Path, to: &Path) -> Result<(), String> {
     if to.exists() {
-        return Err("файл с таким именем уже есть".into());
+        return Err(t!("файл с таким именем уже есть", "a file with this name already exists").into());
     }
     let res = std::fs::copy(from, to).map_err(|e| e.to_string());
     if res.is_err() {
@@ -85,16 +85,16 @@ fn copy_file(from: &Path, to: &Path) -> Result<(), String> {
 /// Проверяет новое имя (без расширения).
 fn check_name(stem: &str) -> Result<(), &'static str> {
     if stem.trim().is_empty() {
-        return Err("Введите имя");
+        return Err(t!("Введите имя", "Enter a name"));
     }
     let bad: &[char] = if cfg!(windows) { &['\\', '/', ':', '*', '?', '"', '<', '>', '|'] } else { &['/'] };
     if stem.contains(bad) || stem.chars().any(char::is_control) {
-        return Err(if cfg!(windows) { "Нельзя использовать \\ / : * ? \" < > |" } else { "Нельзя использовать /" });
+        return Err(if cfg!(windows) { t!("Нельзя использовать \\ / : * ? \" < > |", "Not allowed: \\ / : * ? \" < > |") } else { t!("Нельзя использовать /", "Not allowed: /") });
     }
     let base = stem.split('.').next().unwrap_or("").trim().to_uppercase();
     let numbered = |p: &str| base.strip_prefix(p).is_some_and(|n| n.len() == 1 && ("1"..="9").contains(&n));
     if cfg!(windows) && (["CON", "PRN", "AUX", "NUL"].contains(&base.as_str()) || numbered("COM") || numbered("LPT")) {
-        return Err("Это имя занято системой");
+        return Err(t!("Это имя занято системой", "This name is reserved by the system"));
     }
     Ok(())
 }
@@ -132,17 +132,17 @@ impl App {
             self.keep_shown = Some(p);
         }
         let n = self.marked_here().len();
-        self.show_toast(if on { format!("Отмечено · всего {n}") } else { format!("Отметка снята · осталось {n}") });
+        self.show_toast(if on { tf!("Отмечено · всего {n}", "Marked · {n} in total") } else { tf!("Отметка снята · осталось {n}", "Unmarked · {n} left") });
     }
 
     pub fn toggle_only_marked(&mut self, ctx: &egui::Context) {
         if !self.only_marked && self.marked_here().is_empty() {
-            self.show_toast("Сначала отметьте снимки клавишей M");
+            self.show_toast(t!("Сначала отметьте снимки клавишей M", "Mark some images with M first"));
             return;
         }
         self.only_marked = !self.only_marked;
         self.relist(ctx);
-        self.show_toast(if self.only_marked { "Показаны только отмеченные" } else { "Показаны все снимки" });
+        self.show_toast(if self.only_marked { t!("Показаны только отмеченные", "Showing marked images only") } else { t!("Показаны все снимки", "Showing all images") });
     }
 
     pub fn clear_marks(&mut self, ctx: &egui::Context) {
@@ -153,7 +153,7 @@ impl App {
             self.only_marked = false;
             self.relist(ctx);
         }
-        self.show_toast("Отметки сняты");
+        self.show_toast(t!("Отметки сняты", "All marks cleared"));
     }
 
     /// Заново читает папку; если текущего снимка в списке нет, открывает ближайший.
@@ -180,7 +180,7 @@ impl App {
             }
         }
         let start = self.dest_dir.clone().filter(|d| d.is_dir()).or_else(|| self.watched_dir.clone());
-        let mut dlg = rfd::FileDialog::new().set_title("Выберите папку");
+        let mut dlg = rfd::FileDialog::new().set_title(t!("Выберите папку", "Choose a folder"));
         if let Some(d) = start {
             dlg = dlg.set_directory(d);
         }
@@ -195,7 +195,7 @@ impl App {
         }
         let Some(dir) = self.target_dir(ask) else { return };
         if files.iter().any(|f| f.parent() == Some(&dir)) {
-            self.show_toast(keys("Снимки уже в этой папке. Другая папка — Shift+F6 или Shift+F7"));
+            self.show_toast(keys(t!("Снимки уже в этой папке. Другая папка — Shift+F6 или Shift+F7", "The images are already in this folder. Use Shift+F6 or Shift+F7 for another one")));
             return;
         }
         let mut taken = HashSet::new();
@@ -215,7 +215,7 @@ impl App {
 
     fn transfer(&mut self, ctx: &egui::Context, pairs: Vec<(PathBuf, PathBuf)>, kind: Transfer) {
         self.busy = true;
-        self.show_toast(if kind == Transfer::Copy { "Копирование…" } else { "Перемещение…" });
+        self.show_toast(if kind == Transfer::Copy { t!("Копирование…", "Copying…") } else { t!("Перемещение…", "Moving…") });
         let (tx, ctx) = (self.msg_tx.clone(), ctx.clone());
         self.jobs.push(std::thread::spawn(move || {
             let (mut done, mut errors) = (Vec::new(), Vec::new());
@@ -234,29 +234,29 @@ impl App {
     pub fn transferred(&mut self, ctx: &egui::Context, kind: Transfer, done: Vec<(PathBuf, PathBuf)>, errors: Vec<String>) {
         self.busy = false;
         let what = match done.as_slice() {
-            [(from, _)] => format!("«{}»", file_name(from)),
-            _ => format!("Снимков: {}", done.len()),
+            [(from, _)] => tf!("«{}»", "“{}”", file_name(from)),
+            _ => tf!("Снимков: {}", "{} images", done.len()),
         };
         let to = done.first().and_then(|d| d.1.parent()).map(file_name).unwrap_or_default();
         if !done.is_empty() {
             match kind {
-                Transfer::Copy => self.show_toast(format!("{what} — скопировано в «{to}»")),
+                Transfer::Copy => self.show_toast(tf!("{what} — скопировано в «{to}»", "{what} copied to “{to}”")),
                 Transfer::Move => {
                     let from: Vec<PathBuf> = done.iter().map(|d| d.0.clone()).collect();
                     let marked = from.iter().filter(|p| self.marks.remove(*p)).cloned().collect();
                     self.remove_from_list(ctx, &from);
                     self.undo_ops.push(UndoOp { at: Instant::now(), kind: UndoKind::Move(done, marked) });
-                    self.show_toast(keys(&format!("{what} — перемещено в «{to}». Отменить — Ctrl+Z")));
+                    self.show_toast(keys(&tf!("{what} — перемещено в «{to}». Отменить — Ctrl+Z", "{what} moved to “{to}”. Undo with Ctrl+Z")));
                 }
                 Transfer::Back => {
                     self.show_restored(ctx, &done[0].1);
-                    self.show_toast("Снимки возвращены на место");
+                    self.show_toast(t!("Снимки возвращены на место", "Images moved back"));
                 }
             }
         }
         if let Some(e) = errors.first() {
-            let more = if errors.len() > 1 { format!(" (и ещё {})", errors.len() - 1) } else { String::new() };
-            self.show_toast(format!("Не удалось: {e}{more}"));
+            let more = if errors.len() > 1 { tf!(" (и ещё {})", " (and {} more)", errors.len() - 1) } else { String::new() };
+            self.show_toast(tf!("Не удалось: {e}{more}", "Failed: {e}{more}"));
         }
     }
 
@@ -325,16 +325,16 @@ impl App {
             }
             UndoKind::Content(path, bytes, after) => {
                 if stamp(&path) != after {
-                    self.show_toast("Файл с тех пор изменился — отменить обрезку нельзя");
+                    self.show_toast(t!("Файл с тех пор изменился — отменить обрезку нельзя", "The file has changed since then, the crop can't be undone"));
                     return;
                 }
                 let r = crate::edit::write_atomic(&path, |tmp| std::fs::write(tmp, &bytes).map_err(|e| e.to_string()));
                 match r {
                     Ok(()) => {
                         self.reload(ctx, path);
-                        self.show_toast("Прежний снимок возвращён");
+                        self.show_toast(t!("Прежний снимок возвращён", "The previous image is back"));
                     }
-                    Err(e) => self.show_toast(format!("Не удалось вернуть снимок: {e}")),
+                    Err(e) => self.show_toast(tf!("Не удалось вернуть снимок: {e}", "Couldn't restore the image: {e}")),
                 }
             }
         }
@@ -364,7 +364,7 @@ impl App {
         }
         // Смена только регистра букв — это тот же файл.
         let res = if to.exists() && !same_file(&from, &to) {
-            Err("Файл с таким именем уже есть".to_string())
+            Err(t!("Файл с таким именем уже есть", "A file with this name already exists").to_string())
         } else {
             std::fs::rename(&from, &to).map_err(|e| e.to_string())
         };
@@ -376,7 +376,7 @@ impl App {
         self.renamed(ctx, &from, &to);
         let marked = HashSet::new();
         self.undo_ops.push(UndoOp { at: Instant::now(), kind: UndoKind::Move(vec![(from, to)], marked) });
-        self.show_toast(keys("Файл переименован. Отменить — Ctrl+Z"));
+        self.show_toast(keys(t!("Файл переименован. Отменить — Ctrl+Z", "File renamed. Undo with Ctrl+Z")));
     }
 
     fn renamed(&mut self, ctx: &egui::Context, from: &Path, to: &Path) {
@@ -415,7 +415,7 @@ impl App {
                 ui.set_opacity(a);
                 pill(pal).inner_margin(Margin::same(22.0)).rounding(16.0).show(ui, |ui| {
                     ui.set_width(400.0);
-                    ui.label(RichText::new("Переименовать").size(18.0).color(pal.text));
+                    ui.label(RichText::new(t!("Переименовать", "Rename")).size(18.0).color(pal.text));
                     ui.add_space(8.0);
                     let id = Id::new("rename_edit");
                     let v = ui.visuals_mut();
@@ -445,19 +445,19 @@ impl App {
                         }
                     });
                     ui.add_space(4.0);
-                    let note = st.error.clone().unwrap_or_else(|| "Расширение не меняется".into());
+                    let note = st.error.clone().unwrap_or_else(|| t!("Расширение не меняется", "The extension stays the same").into());
                     let col = if st.error.is_some() { Color32::from_rgb(230, 90, 80) } else { pal.text_dim };
                     ui.add(egui::Label::new(RichText::new(note).size(12.5).color(col)).wrap());
                     ui.add_space(10.0);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let ok = egui::Button::new(RichText::new("Переименовать").color(Color32::WHITE))
+                        let ok = egui::Button::new(RichText::new(t!("Переименовать", "Rename")).color(Color32::WHITE))
                             .fill(pal.accent)
                             .min_size(vec2(130.0, 32.0))
                             .rounding(9.0);
                         if ui.add(ok).clicked() {
                             acts.push(Action::ConfirmRename);
                         }
-                        if ui.add(egui::Button::new("Отмена").min_size(vec2(90.0, 32.0)).rounding(9.0)).clicked() {
+                        if ui.add(egui::Button::new(t!("Отмена", "Cancel")).min_size(vec2(90.0, 32.0)).rounding(9.0)).clicked() {
                             acts.push(Action::Escape);
                         }
                     });
@@ -488,14 +488,14 @@ impl App {
                         ui.spacing_mut().item_spacing.x = 2.0;
                         let (star, _) = ui.allocate_exact_size(vec2(18.0, 36.0), Sense::hover());
                         paint_icon(ui.painter(), icons, star.center(), Icon::StarFill, 15.0, pal.accent);
-                        ui.label(RichText::new(n.to_string()).size(15.0).color(pal.accent)).on_hover_text("Отмечено снимков");
+                        ui.label(RichText::new(n.to_string()).size(15.0).color(pal.accent)).on_hover_text(t!("Отмечено снимков", "Marked images"));
                         ui.add_space(4.0);
                         for (icon, tip, en, on, act) in [
-                            (Icon::Filter, "Показать только отмеченные  (Shift+M)", true, on, Action::OnlyMarked),
-                            (Icon::CopyTo, "Скопировать отмеченные в папку…", en, false, Action::MarksCopy),
-                            (Icon::MoveTo, "Переместить отмеченные в папку…", en, false, Action::MarksMove),
-                            (Icon::Delete, "Удалить отмеченные в корзину", en, false, Action::MarksDelete),
-                            (Icon::StarOff, "Снять все отметки", n > 0, false, Action::MarksClear),
+                            (Icon::Filter, t!("Показать только отмеченные  (Shift+M)", "Show marked only  (Shift+M)"), true, on, Action::OnlyMarked),
+                            (Icon::CopyTo, t!("Скопировать отмеченные в папку…", "Copy marked to a folder…"), en, false, Action::MarksCopy),
+                            (Icon::MoveTo, t!("Переместить отмеченные в папку…", "Move marked to a folder…"), en, false, Action::MarksMove),
+                            (Icon::Delete, t!("Удалить отмеченные в корзину", "Move marked to the trash"), en, false, Action::MarksDelete),
+                            (Icon::StarOff, t!("Снять все отметки", "Clear all marks"), n > 0, false, Action::MarksClear),
                         ] {
                             if icon_button_on(ui, icons, icon, tip, en, on, pal).clicked() {
                                 acts.push(act);

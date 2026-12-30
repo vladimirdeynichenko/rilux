@@ -45,9 +45,9 @@ pub struct ExportUi {
 /// Фоновый поток: один раз читает снимок и кодирует его с нужными параметрами.
 fn worker(path: PathBuf, xf: Xf, crop: Option<[u32; 4]>, rx: mpsc::Receiver<Cmd>, tx: mpsc::Sender<Msg>, ctx: egui::Context) {
     let guard = |f: &dyn Fn() -> Result<Vec<u8>, String>| {
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|_| Err("сбой кодировщика".into()))
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|_| Err(t!("сбой кодировщика", "the encoder failed").into()))
     };
-    let src = std::panic::catch_unwind(|| export::load(&path, xf, crop)).unwrap_or_else(|_| Err("сбой декодера".into()));
+    let src = std::panic::catch_unwind(|| export::load(&path, xf, crop)).unwrap_or_else(|_| Err(t!("сбой декодера", "the decoder failed").into()));
     let mut last: Option<(Params, Vec<u8>)> = None;
     while let Ok(mut cmd) = rx.recv() {
         // Пока считали прошлый вариант, параметры могли измениться не раз.
@@ -94,14 +94,14 @@ fn worker(path: PathBuf, xf: Xf, crop: Option<[u32; 4]>, rx: mpsc::Receiver<Cmd>
 /// «на 34% меньше исходного» и признак того, что файл стал тяжелее.
 fn compare(new: u64, old: u64) -> (String, bool) {
     if new == old {
-        return ("исходный уже хорошо сжат, сохранится как есть".into(), false);
+        return (t!("исходный уже хорошо сжат, сохранится как есть", "the original is already well compressed and will be saved as is").into(), false);
     }
     let k = new as f64 / old as f64;
     if k >= 1.995 {
-        return (format!("в {} раза тяжелее исходного", format!("{k:.1}").replace('.', ",")), true);
+        return (tf!("в {} раза тяжелее исходного", "{} times larger than the original", format!("{k:.1}").replace('.', t!(",", "."))), true);
     }
     let pct = ((k - 1.0).abs() * 100.0).round().max(1.0);
-    if k < 1.0 { (format!("на {pct:.0}% меньше исходного"), false) } else { (format!("на {pct:.0}% тяжелее исходного"), true) }
+    if k < 1.0 { (tf!("на {pct:.0}% меньше исходного", "{pct:.0}% smaller than the original"), false) } else { (tf!("на {pct:.0}% тяжелее исходного", "{pct:.0}% larger than the original"), true) }
 }
 
 impl App {
@@ -156,7 +156,7 @@ impl App {
                 pill(pal).inner_margin(Margin::same(20.0)).rounding(16.0).show(ui, |ui| {
                     ui.set_width(400.0);
                     ui.spacing_mut().item_spacing.y = 6.0;
-                    let title = if st.crop.is_some() { "Сохранить обрезанную копию" } else { "Сохранить как" };
+                    let title = if st.crop.is_some() { t!("Сохранить обрезанную копию", "Save a cropped copy") } else { t!("Сохранить как", "Save as") };
                     ui.label(RichText::new(title).size(18.0).color(pal.text));
                     let label = |ui: &mut egui::Ui, t: &str| {
                         ui.add_space(3.0);
@@ -173,21 +173,21 @@ impl App {
                         });
                         textured_quad(ui.painter(), tex, Rect::from_center_size(r.center(), full * k), corner_uvs(false, c, st.xf), Color32::WHITE);
                     }
-                    label(ui, "Формат");
-                    let names: Vec<&str> = Format::ALL.iter().map(|f| f.1).collect();
-                    let sel = Format::ALL.iter().position(|f| f.0 == st.params.format).unwrap_or(0);
+                    label(ui, t!("Формат", "Format"));
+                    let names: Vec<&str> = Format::all().iter().map(|f| f.1).collect();
+                    let sel = Format::all().iter().position(|f| f.0 == st.params.format).unwrap_or(0);
                     if let Some(i) = segmented(ui, pal, &names, sel, true) {
-                        st.params.format = Format::ALL[i].0;
+                        st.params.format = Format::all()[i].0;
                     }
                     if st.params.format.is_lossy() {
                         match st.origin.1 {
-                            Some(q) => label(ui, &format!("Качество (у исходного ≈ {q})")),
-                            None => label(ui, "Качество"),
+                            Some(q) => label(ui, &tf!("Качество (у исходного ≈ {q})", "Quality (original ≈ {q})")),
+                            None => label(ui, t!("Качество", "Quality")),
                         }
                         ui.spacing_mut().slider_width = 320.0;
                         ui.add(egui::Slider::new(&mut st.params.quality, 30..=100));
                     }
-                    label(ui, "Размер в точках");
+                    label(ui, t!("Размер в точках", "Size in pixels"));
                     let [fw, fh] = st.full;
                     let scaled = |pct: u32| [(fw * pct / 100).max(1), (fh * pct / 100).max(1)];
                     let names: Vec<&str> = SCALES.iter().map(|s| s.1).collect();
@@ -205,15 +205,15 @@ impl App {
                         if ui.add(egui::DragValue::new(&mut h).range(1..=fh).speed(4.0)).changed() {
                             st.params.size = [link(h, fh, fw), h];
                         }
-                        ui.label(RichText::new("пропорции сохраняются").size(12.0).color(pal.text_dim));
+                        ui.label(RichText::new(t!("пропорции сохраняются", "proportions are kept")).size(12.0).color(pal.text_dim));
                     });
-                    ui.checkbox(&mut st.params.keep_meta, "Сохранить данные съёмки (камера, дата, место)");
+                    ui.checkbox(&mut st.params.keep_meta, t!("Сохранить данные съёмки (камера, дата, место)", "Keep photo details (camera, date, location)"));
                     let (_, _, alpha, animated) = preview.unwrap_or((egui::TextureId::default(), Vec2::ZERO, false, false));
                     if animated {
-                        ui.label(RichText::new("Из анимации сохранится только первый кадр.").size(12.0).color(pal.text_dim));
+                        ui.label(RichText::new(t!("Из анимации сохранится только первый кадр.", "Only the first frame of the animation will be saved.")).size(12.0).color(pal.text_dim));
                     }
                     if alpha && st.params.format == Format::Jpeg {
-                        ui.label(RichText::new("В JPEG нет прозрачности: фон станет белым.").size(12.0).color(pal.text_dim));
+                        ui.label(RichText::new(t!("В JPEG нет прозрачности: фон станет белым.", "JPEG has no transparency: the background will turn white.")).size(12.0).color(pal.text_dim));
                     }
                     ui.add_space(6.0);
                     let warn = Color32::from_rgb(222, 120, 40);
@@ -222,25 +222,25 @@ impl App {
                             let (note, heavier) = compare(*n, st.origin.0);
                             (format!("{} — {note}", human_size(*n)), false, if heavier { warn } else { pal.text })
                         }
-                        Some((p, Err(e))) if *p == st.params => (format!("Не получится: {e}"), true, warn),
-                        _ => ("Сжимаю и считаю вес…".to_string(), false, pal.text_dim),
+                        Some((p, Err(e))) if *p == st.params => (tf!("Не получится: {e}", "Can't do this: {e}"), true, warn),
+                        _ => (t!("Сжимаю и считаю вес…", "Compressing to get the file size…").to_string(), false, pal.text_dim),
                     };
                     ui.label(RichText::new(text).size(14.0).color(col));
                     if col == warn && !err && !st.params.format.is_lossy() {
-                        let t = "Этот формат хранит каждую точку. Для фотографий легче JPEG и WebP.";
+                        let t = t!("Этот формат хранит каждую точку. Для фотографий легче JPEG и WebP.", "This format stores every pixel. JPEG and WebP give smaller files for photos.");
                         ui.label(RichText::new(t).size(12.0).color(pal.text_dim));
                     }
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let save = egui::Button::new(RichText::new("Сохранить…").color(Color32::WHITE))
+                            let save = egui::Button::new(RichText::new(t!("Сохранить…", "Save…")).color(Color32::WHITE))
                                 .fill(pal.accent)
                                 .min_size(vec2(110.0, 32.0))
                                 .rounding(9.0);
                             if ui.add_enabled(!busy && !err, save).clicked() {
                                 acts.push(Action::ExportSave);
                             }
-                            if ui.add(egui::Button::new("Отмена").min_size(vec2(84.0, 32.0)).rounding(9.0)).clicked() {
+                            if ui.add(egui::Button::new(t!("Отмена", "Cancel")).min_size(vec2(84.0, 32.0)).rounding(9.0)).clicked() {
                                 acts.push(Action::Escape);
                             }
                         });
@@ -270,15 +270,15 @@ impl App {
         let format = st.params.format;
         let mut stem = st.path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         if st.crop.is_some() {
-            stem.push_str(" (обрезка)");
+            stem.push_str(t!(" (обрезка)", " (cropped)"));
         }
         let dir = st.path.parent().map(PathBuf::from).unwrap_or_default();
         let suggested = export::unique(&dir.join(format!("{stem}.{}", format.ext())));
         let picked = rfd::FileDialog::new()
-            .set_title("Сохранить как")
+            .set_title(t!("Сохранить как", "Save as"))
             .set_directory(&dir)
             .set_file_name(file_name(&suggested))
-            .add_filter(Format::ALL.iter().find(|f| f.0 == format).unwrap().1, &[format.ext()])
+            .add_filter(Format::all().iter().find(|f| f.0 == format).unwrap().1, &[format.ext()])
             .save_file();
         if let Some(out) = picked {
             self.export_to(out);
@@ -294,7 +294,7 @@ impl App {
         }
         self.busy = true;
         self.crop = None;
-        self.show_toast("Сохранение…");
+        self.show_toast(t!("Сохранение…", "Saving…"));
         let _ = st.tx.send(Cmd::Save(st.params, out));
         self.jobs.extend(st.worker.take());
     }

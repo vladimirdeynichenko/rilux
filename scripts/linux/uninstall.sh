@@ -17,4 +17,4 @@ command -v update-desktop-database >/dev/null && update-desktop-database "$data/
 if [ "${1:-}" = --purge ]; then
     rm -rf "${XDG_CONFIG_HOME:-$HOME/.config}/Rilux"
 fi
-echo "Rilux удалён."
+case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in ru*) echo "Rilux удалён." ;; *) echo "Rilux has been uninstalled." ;; esac

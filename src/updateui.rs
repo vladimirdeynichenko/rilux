@@ -32,12 +32,12 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().interact_size.y = usual;
                     ui.spacing_mut().item_spacing.x = 8.0;
-                    ui.label(RichText::new(format!("Вышел Rilux {v}")).size(13.5).color(pal.text));
-                    let b = egui::Button::new(RichText::new("Обновить").size(13.0).color(Color32::WHITE)).fill(pal.accent).rounding(8.0);
+                    ui.label(RichText::new(tf!("Вышел Rilux {v}", "Rilux {v} is out")).size(13.5).color(pal.text));
+                    let b = egui::Button::new(RichText::new(t!("Обновить", "Update")).size(13.0).color(Color32::WHITE)).fill(pal.accent).rounding(8.0);
                     if ui.add(b).clicked() {
                         self.actions.push(Action::Update);
                     }
-                    if icon_button(ui, self.has_icons, Icon::Close, "Напомнить завтра", true, pal).clicked() {
+                    if icon_button(ui, self.has_icons, Icon::Close, t!("Напомнить завтра", "Remind me tomorrow"), true, pal).clicked() {
                         update::later();
                         self.update_news = None;
                     }
@@ -72,22 +72,22 @@ impl App {
                     };
                     match state {
                         State::Checking => {
-                            title(ui, "Проверяю обновления");
+                            title(ui, t!("Проверяю обновления", "Checking for updates"));
                             ui.spinner();
                         }
                         State::Latest => {
-                            title(ui, "У вас последняя версия");
+                            title(ui, t!("У вас последняя версия", "You have the latest version"));
                             dim(ui, &format!("Rilux {NOW}"));
-                            buttons(ui, &mut |ui| close |= secondary(ui, "Закрыть", ""));
+                            buttons(ui, &mut |ui| close |= secondary(ui, t!("Закрыть", "Close"), ""));
                         }
                         State::Offer(r) => {
-                            title(ui, &format!("Вышел Rilux {}", r.version));
+                            title(ui, &tf!("Вышел Rilux {}", "Rilux {} is out", r.version));
                             let how = if can {
-                                "Rilux закроется и сам откроется снова. Настройки сохранятся."
+                                t!("Rilux закроется и сам откроется снова. Настройки сохранятся.", "Rilux will close and open again by itself. Your settings are kept.")
                             } else {
-                                "Эту копию можно обновить только вручную."
+                                t!("Эту копию можно обновить только вручную.", "This copy can only be updated manually.")
                             };
-                            dim(ui, &format!("У вас {NOW}. {how}"));
+                            dim(ui, &tf!("У вас {NOW}. {how}", "You have {NOW}. {how}"));
                             ui.add_space(8.0);
                             ScrollArea::vertical().max_height(240.0).auto_shrink([false, true]).show(ui, |ui| {
                                 for (head, t) in update::plain(&r.notes) {
@@ -99,7 +99,7 @@ impl App {
                                 }
                             });
                             buttons(ui, &mut |ui| {
-                                if primary(ui, pal, if can { "Обновить" } else { "Открыть страницу" }) {
+                                if primary(ui, pal, if can { t!("Обновить", "Update") } else { t!("Открыть страницу", "Open the page") }) {
                                     if can {
                                         install = Some(r.clone());
                                     } else {
@@ -107,12 +107,12 @@ impl App {
                                         close = true;
                                     }
                                 }
-                                if secondary(ui, "Позже", "Напомнить завтра") {
+                                if secondary(ui, t!("Позже", "Later"), t!("Напомнить завтра", "Remind me tomorrow")) {
                                     update::later();
                                     self.update_news = None;
                                     close = true;
                                 }
-                                if secondary(ui, "Пропустить версию", "Не напоминать до следующей версии") {
+                                if secondary(ui, t!("Пропустить версию", "Skip this version"), t!("Не напоминать до следующей версии", "No reminders until the next version")) {
                                     update::skip(&r.version);
                                     self.update_news = None;
                                     close = true;
@@ -120,22 +120,22 @@ impl App {
                             });
                         }
                         State::Loading(p) => {
-                            title(ui, if p < 1.0 { "Скачиваю обновление" } else { "Устанавливаю" });
+                            title(ui, if p < 1.0 { t!("Скачиваю обновление", "Downloading the update") } else { t!("Устанавливаю", "Installing") });
                             ui.add(egui::ProgressBar::new(p).show_percentage());
                             if p < 1.0 {
-                                buttons(ui, &mut |ui| close |= secondary(ui, "Отмена", ""));
+                                buttons(ui, &mut |ui| close |= secondary(ui, t!("Отмена", "Cancel"), ""));
                             }
                         }
-                        State::Restart => title(ui, "Перезапускаю Rilux"),
+                        State::Restart => title(ui, t!("Перезапускаю Rilux", "Restarting Rilux")),
                         State::Failed(e) => {
-                            title(ui, "Не получилось обновить");
+                            title(ui, t!("Не получилось обновить", "The update failed"));
                             dim(ui, &e);
                             buttons(ui, &mut |ui| {
-                                if primary(ui, pal, "Скачать вручную") {
+                                if primary(ui, pal, t!("Скачать вручную", "Download manually")) {
                                     open_url(PAGE);
                                     close = true;
                                 }
-                                close |= secondary(ui, "Закрыть", "");
+                                close |= secondary(ui, t!("Закрыть", "Close"), "");
                             });
                         }
                     }

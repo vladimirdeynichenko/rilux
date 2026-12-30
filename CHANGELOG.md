@@ -2,6 +2,22 @@
 
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — [SemVer](https://semver.org/lang/ru/).
 
+## [0.5.0] — 2026-12-30
+
+### Новое
+- Интерфейс на английском. Язык выбирается по системе: на русской — русский, на любой другой — английский. Сменить его можно в меню «…», переключается сразу.
+- Установщики Windows и Linux тоже говорят на языке системы.
+- Описание новой версии в окне обновления показывается на языке программы.
+
+### Исправлено
+- В маленьком окне меню «…» прокручивается, а не уходит за край.
+
+### In English
+- Rilux now speaks English. It follows the system language: Russian on Russian systems, English everywhere else. You can change it in the “…” menu, and it switches right away.
+- The Windows and Linux installers use the system language too.
+- The update window shows what's new in the language of the app.
+- In a small window the “…” menu now scrolls instead of running off the edge.
+
 ## [0.4.0] — 2026-12-30
 
 ### Добавлено
@@ -60,6 +76,7 @@
 - Тёмная и светлая темы, прозрачность окна, сортировка, автообновление папки.
 - HEIC/HEIF, AVIF, JPEG XL и RAW через системные кодеки Windows и macOS.
 
+[0.5.0]: https://github.com/vladimirdeynichenko/rilux/releases/tag/v0.5.0
 [0.4.0]: https://github.com/vladimirdeynichenko/rilux/releases/tag/v0.4.0
 [0.3.0]: https://github.com/vladimirdeynichenko/rilux/releases/tag/v0.3.0
 [0.2.1]: https://github.com/vladimirdeynichenko/rilux/releases/tag/v0.2.1

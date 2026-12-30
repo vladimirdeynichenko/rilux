@@ -193,7 +193,7 @@ pub fn load(path: &Path, max_side: u32) -> Result<Decoded, String> {
 /// Задача пула: полная загрузка для показа (паника превращается в ошибку).
 pub fn load_job(path: &Path, max_side: u32) -> Result<Decoded, String> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| load(path, max_side)))
-        .unwrap_or_else(|_| Err("Сбой декодера".into()))
+        .unwrap_or_else(|_| Err(t!("Сбой декодера", "The decoder failed").into()))
 }
 
 /// Задача пула: миниатюра со стороной до `size` (в Windows — сначала из кэша Проводника).
@@ -264,7 +264,7 @@ fn format_name(f: ImageFormat) -> String {
 fn decode_with_image(path: &Path, animated: bool) -> Result<(Frames, String), String> {
     let mut reader = ImageReader::open(path).map_err(es)?.with_guessed_format().map_err(es)?;
     reader.no_limits();
-    let format = reader.format().ok_or_else(|| "Неизвестный формат файла".to_string())?;
+    let format = reader.format().ok_or_else(|| t!("Неизвестный формат файла", "Unknown file format").to_string())?;
     let name = format_name(format);
 
     if animated {
@@ -387,7 +387,7 @@ fn render_svg(path: &Path, long_side: u32) -> Result<RgbaImage, String> {
     let scale = long_side as f32 / size.width().max(size.height()).max(1.0);
     let w = ((size.width() * scale).ceil() as u32).max(1);
     let h = ((size.height() * scale).ceil() as u32).max(1);
-    let mut pixmap = tiny_skia::Pixmap::new(w, h).ok_or("Слишком большой SVG")?;
+    let mut pixmap = tiny_skia::Pixmap::new(w, h).ok_or(t!("Слишком большой SVG", "The SVG is too large"))?;
     resvg::render(&tree, tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
     let mut out = RgbaImage::new(w, h);
     for (dst, src) in out.pixels_mut().zip(pixmap.pixels()) {

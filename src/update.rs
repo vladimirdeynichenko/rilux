@@ -52,7 +52,7 @@ fn newer(v: &str, than: &str) -> bool {
 
 /// Ответ GitHub. `files` — начало адреса, с которого разрешено скачивать.
 fn parse(json: &str, files: &str) -> Result<Release, String> {
-    let j: serde_json::Value = serde_json::from_str(json).map_err(|e| format!("непонятный ответ GitHub: {e}"))?;
+    let j: serde_json::Value = serde_json::from_str(json).map_err(|e| tf!("непонятный ответ GitHub: {e}", "unexpected reply from GitHub: {e}"))?;
     let version = j["tag_name"].as_str().map(|t| t.trim_start_matches('v').to_string()).filter(|v| numbers(v).is_some());
     let file = j["assets"].as_array().into_iter().flatten().find_map(|a| {
         let url = a["browser_download_url"].as_str().filter(|u| u.starts_with(files) && u.ends_with(ASSET))?;
@@ -60,7 +60,7 @@ fn parse(json: &str, files: &str) -> Result<Release, String> {
         Some((url.to_string(), a["size"].as_u64()?, sum.to_lowercase()))
     });
     Ok(Release {
-        version: version.ok_or("в ответе GitHub нет номера версии")?,
+        version: version.ok_or(t!("в ответе GitHub нет номера версии", "GitHub's reply has no version number"))?,
         notes: j["body"].as_str().unwrap_or_default().into(),
         file,
     })
@@ -125,13 +125,13 @@ fn fetch(url: &str, dir: &Path, name: &str, seconds: u32, stop: &AtomicBool, got
         started = w.current_dir(dir).stderr(Stdio::piped()).spawn();
     }
     let mut child = started.map_err(|e| {
-        if cfg!(target_os = "linux") { "для обновления нужен curl или wget".to_string() } else { format!("не запускается curl: {e}") }
+        if cfg!(target_os = "linux") { t!("для обновления нужен curl или wget", "curl or wget is needed to update").to_string() } else { tf!("не запускается curl: {e}", "curl does not start: {e}") }
     })?;
     let status = loop {
         if stop.load(Ordering::Relaxed) {
             let _ = child.kill();
             let _ = child.wait();
-            return Err("отменено".into());
+            return Err(t!("отменено", "cancelled").into());
         }
         if let Some(s) = child.try_wait().map_err(|e| e.to_string())? {
             break s;
@@ -147,7 +147,7 @@ fn fetch(url: &str, dir: &Path, name: &str, seconds: u32, stop: &AtomicBool, got
         let _ = std::io::Read::read_to_end(e, &mut text);
     }
     let text = String::from_utf8_lossy(&text);
-    Err(format!("нет связи с GitHub ({})", text.lines().last().unwrap_or("причина неизвестна").trim()))
+    Err(tf!("нет связи с GitHub ({})", "no connection to GitHub ({})", text.lines().last().unwrap_or(t!("причина неизвестна", "unknown reason")).trim()))
 }
 
 /// Новая папка во временных файлах, доступная только этому пользователю.
@@ -214,7 +214,7 @@ fn run(c: &mut Command) -> Result<(), String> {
     if out.status.success() {
         Ok(())
     } else {
-        Err(format!("{name}: {}", err.lines().last().unwrap_or("ошибка").trim()))
+        Err(format!("{name}: {}", err.lines().last().unwrap_or(t!("ошибка", "error")).trim()))
     }
 }
 
@@ -222,7 +222,7 @@ fn run(c: &mut Command) -> Result<(), String> {
 #[cfg(not(target_os = "macos"))]
 fn unpacked(dir: &Path, script: &str) -> Result<PathBuf, String> {
     let inner = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path());
-    std::iter::once(dir.to_path_buf()).chain(inner).find(|p| p.join(script).is_file()).ok_or("в архиве нет установщика".into())
+    std::iter::once(dir.to_path_buf()).chain(inner).find(|p| p.join(script).is_file()).ok_or(t!("в архиве нет установщика", "the archive has no installer").into())
 }
 
 /// Windows: установщик новой версии ждёт, пока программа закроется, ставит файлы и снова её открывает.
@@ -230,11 +230,11 @@ fn unpacked(dir: &Path, script: &str) -> Result<PathBuf, String> {
 fn install(name: &str, _: &Path, dir: &Path, reopen: Option<&Path>) -> Result<(), String> {
     run(command(system("tar.exe")).args(["-xf", name]).current_dir(dir))?;
     let from = unpacked(dir, "install.ps1")?;
-    run(command(from.join("Rilux.exe")).arg("--version")).map_err(|e| format!("новая версия здесь не запускается: {e}"))?;
+    run(command(from.join("Rilux.exe")).arg("--version")).map_err(|e| tf!("новая версия здесь не запускается: {e}", "the new version does not run here: {e}"))?;
     let mut c = command(system("WindowsPowerShell\\v1.0\\powershell.exe"));
     c.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]).arg(from.join("install.ps1")).arg("-Update");
     c.env("RILUX_REOPEN", reopen.unwrap_or(Path::new(""))).stderr(Stdio::null());
-    c.spawn().map(drop).map_err(|e| format!("не запускается установщик: {e}"))
+    c.spawn().map(drop).map_err(|e| tf!("не запускается установщик: {e}", "the installer does not start: {e}"))
 }
 
 #[cfg(target_os = "macos")]
@@ -248,12 +248,12 @@ fn install(name: &str, app: &Path, dir: &Path, reopen: Option<&Path>) -> Result<
     let _ = std::fs::remove_dir_all(&old);
     let res = run(command("ditto").arg(disk.join("Rilux.app")).arg(&new))
         .and_then(|_| run(command("codesign").args(["--verify", "--deep", "--strict"]).arg(&new)))
-        .and_then(|_| run(command(new.join("Contents/MacOS/Rilux")).arg("--version")).map_err(|e| format!("новая версия здесь не запускается: {e}")))
-        .and_then(|_| std::fs::rename(app, &old).map_err(|e| format!("не заменяется {}: {e}", app.display())))
+        .and_then(|_| run(command(new.join("Contents/MacOS/Rilux")).arg("--version")).map_err(|e| tf!("новая версия здесь не запускается: {e}", "the new version does not run here: {e}")))
+        .and_then(|_| std::fs::rename(app, &old).map_err(|e| tf!("не заменяется {}: {e}", "can't replace {}: {e}", app.display())))
         .and_then(|_| {
             std::fs::rename(&new, app).map_err(|e| {
                 let _ = std::fs::rename(&old, app);
-                format!("не заменяется {}: {e}", app.display())
+                tf!("не заменяется {}: {e}", "can't replace {}: {e}", app.display())
             })
         });
     let _ = run(command("hdiutil").args(["detach", "-force"]).arg(&disk));
@@ -271,7 +271,7 @@ fn install(name: &str, exe: &Path, dir: &Path, reopen: Option<&Path>) -> Result<
     run(command("tar").args(["-xzf", name]).current_dir(dir))?;
     let from = unpacked(dir, "install.sh")?;
     // Новая версия может не запуститься в старой системе — тогда остаётся прежняя.
-    run(command(from.join("rilux")).arg("--version")).map_err(|e| format!("новая версия здесь не запускается: {e}"))?;
+    run(command(from.join("rilux")).arg("--version")).map_err(|e| tf!("новая версия здесь не запускается: {e}", "the new version does not run here: {e}"))?;
     run(command("sh").arg(from.join("install.sh")).arg("--no-default"))?;
     let mut open = vec![exe.as_os_str().to_owned()];
     open.extend(reopen.map(|p| p.as_os_str().to_owned()));
@@ -294,18 +294,18 @@ fn relaunch(cmd: &[std::ffi::OsString]) {
 
 /// Скачать, сверить и поставить. `at` сообщает долю скачанного; 1 — идёт установка.
 fn apply(r: &Release, stop: &AtomicBool, reopen: Option<&Path>, at: &dyn Fn(f32)) -> Result<(), String> {
-    let to = place().ok_or("эта копия Rilux поставлена не установщиком, обновите её вручную")?;
-    let (url, size, sum) = r.file.as_ref().ok_or("в новой версии нет файла для этой системы")?;
+    let to = place().ok_or(t!("эта копия Rilux поставлена не установщиком, обновите её вручную", "this copy of Rilux was not installed by the installer, update it manually"))?;
+    let (url, size, sum) = r.file.as_ref().ok_or(t!("в новой версии нет файла для этой системы", "the new version has no file for this system"))?;
     let dir = temp_dir()?;
     let name = url.rsplit('/').next().unwrap_or("rilux");
     let res = fetch(url, &dir, name, 1800, stop, &|n| at((n as f32 / (*size).max(1) as f32).min(0.99))).and_then(|_| {
         let file = dir.join(name);
         let same = std::fs::metadata(&file).is_ok_and(|m| m.len() == *size) && sha256(&file).is_ok_and(|s| s == *sum);
         if !same {
-            return Err("файл скачался с ошибкой: контрольная сумма не совпала".into());
+            return Err(t!("файл скачался с ошибкой: контрольная сумма не совпала", "the download is damaged: the checksum does not match").into());
         }
         if stop.load(Ordering::Relaxed) {
-            return Err("отменено".into());
+            return Err(t!("отменено", "cancelled").into());
         }
         at(1.0);
         install(name, &to, &dir, reopen)
@@ -321,7 +321,7 @@ fn apply(r: &Release, stop: &AtomicBool, reopen: Option<&Path>, at: &dyn Fn(f32)
 pub fn console() -> Result<(), String> {
     let r = latest()?;
     if !newer(&r.version, NOW) {
-        println!("Rilux {NOW} — последняя версия");
+        println!("{}", tf!("Rilux {NOW} — последняя версия", "Rilux {NOW} is the latest version"));
         return Ok(());
     }
     println!("Rilux {NOW} → {}", r.version);
@@ -410,7 +410,7 @@ pub fn check_daily(done: impl FnOnce() + Send + 'static) {
         clean();
         match latest() {
             Ok(_) => done(),
-            Err(e) => eprintln!("обновление: {e}"),
+            Err(e) => eprintln!("{}", tf!("обновление: {e}", "update: {e}")),
         }
     });
 }
@@ -496,6 +496,9 @@ impl Drop for Updater {
 
 /// «Что нового» без разметки: (заголовок ли, текст). Дальше списка файлов не читаем.
 pub fn plain(notes: &str) -> Vec<(bool, String)> {
+    // Описание выпуска двуязычное: сначала по-русски, потом по-английски.
+    let (ru, en) = notes.split_once("### In English").unwrap_or((notes, notes));
+    let notes = if crate::i18n::en() { en } else { ru };
     let mut list: Vec<(bool, String)> = vec![];
     // Продолжение абзаца: в описании строки перенесены вручную, а здесь перенос свой.
     let mut open = false;

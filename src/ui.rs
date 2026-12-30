@@ -373,7 +373,7 @@ fn exif_date(v: &str) -> String {
     v.to_string()
 }
 
-fn open_url(url: &str) {
+pub fn open_url(url: &str) {
     #[cfg(windows)]
     let _ = std::process::Command::new("explorer").arg(url).spawn();
     #[cfg(target_os = "macos")]
@@ -424,6 +424,7 @@ impl App {
         }
         if a > 0.01 && !modal {
             self.info_chip(ctx, pal, a);
+            self.update_notice(ctx, pal, a);
             self.marks_bar(ctx, pal, a);
             self.toolbar(ctx, pal, a);
             let sa = ctx.animate_bool_with_time(Id::new("strip_t"), self.show_strip && self.files.len() > 1, 0.22);
@@ -667,6 +668,14 @@ impl App {
                 if ui.checkbox(&mut single, "Открывать файлы в одном окне").changed() {
                     self.set_single_window(single);
                 }
+            }
+            ui.separator();
+            ui.checkbox(&mut self.updates, "Раз в день проверять обновления")
+                .on_hover_text("Rilux спрашивает у GitHub номер последней версии и ничего о вас не отправляет");
+            let news = self.update_news.as_ref().map(|v| format!("Обновить до {v}…"));
+            if menu_item(ui, news.as_deref().unwrap_or("Проверить обновления…"), crate::update::NOW, true) {
+                ui.memory_mut(|m| m.close_popup());
+                acts.push(Action::Update);
             }
         });
     }
@@ -1097,6 +1106,8 @@ impl App {
             self.export_dialog(ctx, pal, a);
         } else if self.rename.is_some() {
             self.rename_dialog(ctx, pal, a);
+        } else if self.update.is_some() {
+            self.update_dialog(ctx, pal, a);
         }
     }
 

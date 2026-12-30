@@ -3,7 +3,9 @@
 # обработчик изображений, создаёт ярлык в меню «Пуск» и открывает параметры
 # Windows, где Rilux назначается приложением по умолчанию.
 
-param([string]$Source, [switch]$NoSettings)
+# -Update — обновление из самой программы: дождаться, пока она закроется, заменить файлы
+# и открыть её снова (со снимком из RILUX_REOPEN).
+param([string]$Source, [switch]$NoSettings, [switch]$Update)
 
 # exe рядом со скриптом (переносимый архив) или результат сборки (папка проекта).
 if (-not $Source) {
@@ -24,6 +26,17 @@ $Exts = @(
     'dng','cr2','cr3','crw','nef','nrw','arw','srf','sr2','orf','rw2','raf','pef','srw','raw','rwl','3fr','erf','kdc','mrw','x3f'
 )
 
+$reopen = $env:RILUX_REOPEN
+Remove-Item Env:RILUX_REOPEN -ErrorAction SilentlyContinue
+trap {
+    if (-not $Update) { break }
+    # Консоли у обновления нет: об ошибке говорим окном и возвращаем прежнюю версию.
+    $text = "Не получилось обновить Rilux: $_`n`nСкачайте новую версию на странице github.com/vladimirdeynichenko/rilux"
+    if (-not $env:CI) { (New-Object -ComObject WScript.Shell).Popup($text, 0, 'Rilux', 16) | Out-Null }
+    if (Test-Path $Exe) { Start-Process $Exe }
+    exit 1
+}
+
 if (-not $Source -or -not (Test-Path $Source)) {
     throw 'Не найден Rilux.exe рядом с установщиком (или выполните cargo build --release)'
 }
@@ -39,10 +52,17 @@ if (Test-Path $oldUninstall) {
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $oldUninstall | Out-Null
 }
 
-Get-Process -Name 'Rilux' -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -eq $Exe } | ForEach-Object { $_.Kill(); $_.WaitForExit(5000) | Out-Null }
+$running = @(Get-Process -Name 'Rilux' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Exe })
+if ($Update) {
+    # Окна закрываются сами: успеют сохранить настройки и дописать файлы.
+    $running | ForEach-Object { $_.CloseMainWindow() | Out-Null }
+    $running | ForEach-Object { $_.WaitForExit(15000) | Out-Null }
+}
+$running | Where-Object { -not $_.HasExited } | ForEach-Object { $_.Kill(); $_.WaitForExit(5000) | Out-Null }
 New-Item -ItemType Directory -Force $Dir | Out-Null
-Copy-Item $Source $Exe -Force
+# Сначала копия рядом: если места не хватит, прежняя программа останется целой.
+Copy-Item $Source "$Exe.new" -Force
+Move-Item "$Exe.new" $Exe -Force
 Copy-Item "$PSScriptRoot\uninstall.ps1" (Join-Path $Dir 'uninstall.ps1') -Force
 # Снимаем пометку «загружено из интернета», если архив скачали.
 Get-ChildItem $Dir -File | Unblock-File
@@ -92,7 +112,7 @@ $un = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Rilux'
 Set-Reg $un 'DisplayName' $AppName
 Set-Reg $un 'DisplayIcon' "`"$Exe`",0"
 Set-Reg $un 'Publisher' $AppName
-Set-Reg $un 'DisplayVersion' '0.3.0'
+Set-Reg $un 'DisplayVersion' (Get-Item $Exe).VersionInfo.ProductVersion
 Set-Reg $un 'InstallLocation' $Dir
 Set-Reg $un 'UninstallString' "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$Dir\uninstall.ps1`""
 New-ItemProperty -LiteralPath "Registry::HKEY_CURRENT_USER\$un" -Name 'NoModify' -Value 1 -PropertyType DWord -Force | Out-Null
@@ -113,4 +133,6 @@ Add-Type -Namespace Win32 -Name Shell -MemberDefinition @'
 Write-Host "Установлено: $Exe"
 # Windows не позволяет программам самим назначать себя по умолчанию —
 # открываем страницу параметров Rilux, где это делается одной кнопкой.
-if (-not $NoSettings) { Start-Process "ms-settings:defaultapps?registeredAppUser=$AppName" }
+if ($Update) {
+    if ($reopen) { Start-Process $Exe -ArgumentList "`"$reopen`"" } else { Start-Process $Exe }
+} elseif (-not $NoSettings) { Start-Process "ms-settings:defaultapps?registeredAppUser=$AppName" }

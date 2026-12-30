@@ -24,6 +24,8 @@ mod printui;
 mod sysutil;
 mod theme;
 mod ui;
+mod update;
+mod updateui;
 mod view;
 #[cfg(windows)]
 mod wic;
@@ -139,6 +141,17 @@ fn main() -> eframe::Result<()> {
                 eprintln!("{e}");
                 std::process::exit(1);
             }
+        }
+        return Ok(());
+    }
+    if args.get(1).is_some_and(|a| a == "--version") {
+        println!("Rilux {}", update::NOW);
+        return Ok(());
+    }
+    if args.get(1).is_some_and(|a| a == "--update") {
+        if let Err(e) = update::console() {
+            eprintln!("{e}");
+            std::process::exit(1);
         }
         return Ok(());
     }
@@ -328,6 +341,7 @@ pub enum Action {
     Pixel,
     Sort(SortKey),
     SortReverse,
+    Update,
 }
 
 pub enum Msg {
@@ -385,6 +399,8 @@ pub struct App {
     pub single_window: bool,
     pub show_strip: bool,
     pub show_info: bool,
+    /// Раз в день узнавать, нет ли новой версии.
+    pub updates: bool,
 
     // режимы
     pub compare: Option<(Shown, Xf)>,
@@ -395,6 +411,11 @@ pub struct App {
     pub crop: Option<crop::CropUi>,
     pub export: Option<exportui::ExportUi>,
     pub rename: Option<picks::RenameUi>,
+    pub update: Option<update::Updater>,
+    /// Версия, о которой сообщает плашка.
+    pub update_news: Option<String>,
+    /// Фоновая проверка получила ответ.
+    pub update_done: Arc<std::sync::atomic::AtomicBool>,
     pub undo_ops: Vec<picks::UndoOp>,
     /// Потоки, запись которых надо дождаться при выходе.
     pub jobs: Vec<std::thread::JoinHandle<()>>,
@@ -467,6 +488,15 @@ impl App {
         let workers = std::thread::available_parallelism().map(|n| n.get().clamp(1, 3)).unwrap_or(2);
         let (msg_tx, msg_rx) = mpsc::channel();
         let now = Instant::now();
+        let updates = get(cc, "updates", parse_bool).unwrap_or(true);
+        let update_done = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        if updates {
+            let (done, ctx) = (update_done.clone(), ctx.clone());
+            update::check_daily(move || {
+                done.store(true, std::sync::atomic::Ordering::Relaxed);
+                ctx.request_repaint();
+            });
+        }
         Self {
             loader: Pool::new(ctx, "decoder", workers, loader::load_job),
             thumb_pool: Pool::new(ctx, "thumbs", 2, loader::thumb_job),
@@ -505,6 +535,7 @@ impl App {
             single_window: !multi_window_flag().is_some_and(|p| p.exists()),
             show_strip: get(cc, "strip", parse_bool).unwrap_or(true),
             show_info: get(cc, "info", parse_bool).unwrap_or(false),
+            updates,
             compare: None,
             slideshow: None,
             pending_deletes: Vec::new(),
@@ -512,6 +543,9 @@ impl App {
             crop: None,
             export: None,
             rename: None,
+            update: None,
+            update_news: None,
+            update_done,
             undo_ops: Vec::new(),
             jobs: Vec::new(),
             marks: get(cc, "marks", |v| Some(v.lines().filter(|l| !l.is_empty()).map(PathBuf::from).collect())).unwrap_or_default(),
@@ -567,7 +601,7 @@ impl App {
     }
 
     pub fn modal_open(&self) -> bool {
-        self.confirm.is_some() || self.print_ui.is_some() || self.export.is_some() || self.rename.is_some()
+        self.confirm.is_some() || self.print_ui.is_some() || self.export.is_some() || self.rename.is_some() || self.update.is_some()
     }
 
     // ───────────── список файлов ─────────────
@@ -1145,6 +1179,7 @@ impl App {
             }
             match act {
                 Action::Open => self.open_dialog(ctx),
+                Action::Update => self.update = Some(update::Updater::new(ctx)),
                 Action::Next => self.step(ctx, 1),
                 Action::Prev => self.step(ctx, -1),
                 Action::First if !self.files.is_empty() => self.go_to(ctx, 0, -1.0),
@@ -1290,6 +1325,13 @@ impl App {
     }
 
     fn escape(&mut self, ctx: &egui::Context) {
+        if let Some(u) = &self.update {
+            // Начатую установку не прерываем.
+            if !u.installing() {
+                self.update = None;
+            }
+            return;
+        }
         if self.confirm.take().is_some()
             || self.print_ui.take().is_some()
             || self.export.take().is_some()
@@ -1621,6 +1663,7 @@ impl eframe::App for App {
         storage.set_string("marks", marks.join("\n"));
         storage.set_string("strip", self.show_strip.to_string());
         storage.set_string("info", self.show_info.to_string());
+        storage.set_string("updates", self.updates.to_string());
         // Пустое значение не разберётся как WindowSettings — геометрия не восстановится.
         storage.set_string("window", String::new());
     }
@@ -1659,6 +1702,7 @@ impl eframe::App for App {
             self.open_path(ctx, p);
         }
         self.poll(ctx);
+        self.update_tick(ctx);
         self.handle_input(ctx);
         self.commit_deletes(false);
         self.jobs.retain(|j| !j.is_finished());

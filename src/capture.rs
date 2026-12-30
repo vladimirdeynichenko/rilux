@@ -105,6 +105,7 @@ impl Capture {
                 "wait" => Step::Wait(v.parse().ok()?),
                 "act" => Step::Act(match v {
                     "Compare" => Action::Compare,
+                    "Update" => Action::Update,
                     "Print" => Action::Print,
                     "Info" => Action::Info,
                     "Strip" => Action::Strip,

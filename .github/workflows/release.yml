@@ -19,6 +19,9 @@ jobs:
       - name: Сборка установщика
         shell: pwsh
         run: ./scripts/windows/package.ps1
+      - name: Обновление из программы
+        shell: bash
+        run: python scripts/check-update.py dist/*.zip
       - uses: actions/upload-artifact@v7
         with:
           name: windows
@@ -34,6 +37,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Сборка Rilux.app и образа диска
         run: bash scripts/macos/bundle.sh
+      - name: Обновление из программы
+        run: python3 scripts/check-update.py dist/*.dmg dist/Rilux.app
       - uses: actions/upload-artifact@v7
         with:
           name: macos
@@ -50,6 +55,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libxcb1-dev libgl1-mesa-dev
       - name: Сборка архива
         run: bash scripts/linux/package.sh
+      - name: Обновление из программы
+        run: python3 scripts/check-update.py dist/*.tar.gz
       - uses: actions/upload-artifact@v7
         with:
           name: linux

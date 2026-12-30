@@ -5,6 +5,8 @@ python scripts/check-update.py dist/файл-выпуска [Программа.
 """
 import hashlib, json, os, pathlib, shutil, subprocess, sys, tempfile, time
 
+sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
 NAME = "Rilux"
 NOTES = "### Новое\n- Проверка обновления"
 if not os.environ.get("CI"):
@@ -44,14 +46,28 @@ if sys.platform == "win32":
     subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(unpack() / "install.ps1"), "-NoSettings"], check=True, timeout=120)
     home = pathlib.Path(os.environ["LOCALAPPDATA"]) / "Programs" / NAME
     exe, sign = home / f"{NAME}.exe", home / "uninstall.ps1"
-    running = lambda: f"{NAME}.exe".lower().encode() in subprocess.run(["tasklist"], capture_output=True).stdout.lower()
-    sign.unlink()  # вернёт только новая установка
+    link = pathlib.Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs/Rilux.lnk"
+    started = lambda: f"{NAME}.exe".lower().encode() in subprocess.run(["tasklist"], capture_output=True).stdout.lower()
     with open(exe, "ab") as f:
         f.write(b"OLD")
+    # На сервере без видеокарты окну может не хватить OpenGL: тогда программа сразу закрывается сама.
+    probe = subprocess.Popen([str(exe)], stderr=subprocess.PIPE)
+    try:
+        code = probe.wait(8)
+        window = False
+        print("Окно на этом сервере не открывается, код", code, probe.stderr.read().decode("utf-8", "replace").strip()[-300:])
+    except subprocess.TimeoutExpired:
+        window = True
+        print("Окно открыто: обновление должно его закрыть и открыть новое")
+    # Ярлык и uninstall.ps1 вернёт только новая установка; ярлык — в самом её конце.
+    link.unlink()
+    sign.unlink()
     assert update(exe, "bad") != 0 and exe.read_bytes().endswith(b"OLD"), "поставлен файл с чужой контрольной суммой"
     assert update(exe, "good") == 0, "обновление не началось"
-    wait("установка новой версии", lambda: sign.exists() and not exe.read_bytes().endswith(b"OLD"))
-    wait("запуск новой версии", running)
+    wait("установка новой версии", lambda: link.exists() and sign.exists() and not exe.read_bytes().endswith(b"OLD"))
+    if window:
+        assert probe.wait(5) is not None, "прежнее окно не закрылось"
+        wait("запуск новой версии", started)
     subprocess.run(["taskkill", "/F", "/IM", f"{NAME}.exe"])
 elif sys.platform == "darwin":
     app = d / "Applications" / f"{NAME}.app"

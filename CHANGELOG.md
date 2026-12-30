@@ -2,7 +2,7 @@
 
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — [SemVer](https://semver.org/lang/ru/).
 
-## [Не выпущено]
+## [0.4.0] — 2026-12-30
 
 ### Добавлено
 - Обновление из программы. Раз в день Rilux узнаёт, нет ли новой версии, и показывает плашку
@@ -60,6 +60,7 @@
 - Тёмная и светлая темы, прозрачность окна, сортировка, автообновление папки.
 - HEIC/HEIF, AVIF, JPEG XL и RAW через системные кодеки Windows и macOS.
 
+[0.4.0]: https://github.com/vladimirdeynichenko/rilux/releases/tag/v0.4.0
 [0.3.0]: https://github.com/vladimirdeynichenko/rilux/releases/tag/v0.3.0
 [0.2.1]: https://github.com/vladimirdeynichenko/rilux/releases/tag/v0.2.1
 [0.2.0]: https://github.com/vladimirdeynichenko/rilux/releases/tag/v0.2.0
